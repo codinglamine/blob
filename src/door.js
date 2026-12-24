@@ -3,8 +3,8 @@
 const net = require('net');
 const LONG = 16000;
 
-// Blob's own door. The notch says {do: "open"} when you press the Copilot key, and {do: "ask", text, spoken} for a question you
-// typed or said there. Ridge says {do: "talk", about: "brief"} from your morning brief. Anything else is ignored.
+// Blob's own door. The notch says {do: "open"} when you press the Copilot key (with view: "past", from Ridge, your earlier chats), and {do: "ask", text, spoken} for a question you
+// typed or said there. Ridge says {do: "talk", about: "brief"} from your morning brief, or "easel". Anything else is ignored.
 function door(name, on) {
   const server = net.createServer((c) => {
     let all = ''; c.setEncoding('utf8'); c.on('error', () => {}); c.setTimeout(5000, () => c.destroy());
@@ -13,7 +13,7 @@ function door(name, on) {
       for (let n = all.indexOf('\n'); n >= 0; n = all.indexOf('\n')) {
         let m = null; try { m = JSON.parse(all.slice(0, n)); } catch {} all = all.slice(n + 1);
         if (!m || typeof m !== 'object') continue;
-        if (m.do === 'talk') on.talk(m); else if (m.do === 'open') on.open(); else if (m.do === 'ask' && typeof m.text === 'string' && m.text.trim()) on.ask(m.text.trim().slice(0, 4000), m.spoken === true);
+        if (m.do === 'talk') on.talk(m); else if (m.do === 'open') on.open(m); else if (m.do === 'ask' && typeof m.text === 'string' && m.text.trim()) on.ask(m.text.trim().slice(0, 4000), m.spoken === true);
       }
     });
   });
@@ -27,7 +27,7 @@ class Line {
   open() {
     if (this.link) return this.link;
     let all = ''; const c = net.connect('\\\\.\\pipe\\' + this.name); this.link = c; c.setEncoding('utf8');
-    c.on('data', (t) => { all += t; for (let n = all.indexOf('\n'); n >= 0; n = all.indexOf('\n')) { let m = null; try { m = JSON.parse(all.slice(0, n)); } catch {} all = all.slice(n + 1); if (!m) continue; if (m.by === 'itself') this.on(m); else { const w = this.wait.shift(); if (w) w(m); } } if (all.length > LONG * 4) c.destroy(); });
+    c.on('data', (t) => { all += t; for (let n = all.indexOf('\n'); n >= 0; n = all.indexOf('\n')) { let m = null; try { m = JSON.parse(all.slice(0, n)); } catch {} all = all.slice(n + 1); if (!m) continue; if (m.by === 'itself') this.on(m); else { const w = this.wait.shift(); if (w) w(m); } } if (all.length > 600000) c.destroy(); }); // a whole board fits
     c.on('error', () => {}); c.on('close', () => { if (this.link === c) { this.link = null; for (const w of this.wait.splice(0)) w(null); this.gone(); } });
     return c;
   }

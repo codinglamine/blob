@@ -17,7 +17,7 @@ body.still #card { transition: none; }
 body[data-view="chat"] #back, body:not([data-view="chat"]) .only-chat { display: none; }
 
 .view { display: none; flex: 1; min-height: 0; flex-direction: column; }
-body[data-view="chat"] .view[data-view="chat"], body[data-view="past"] .view[data-view="past"], body[data-view="settings"] .view[data-view="settings"], body[data-view="todo"] .view[data-view="todo"] { display: flex; }
+body[data-view="chat"] .view[data-view="chat"], body[data-view="past"] .view[data-view="past"], body[data-view="settings"] .view[data-view="settings"], body[data-view="todo"] .view[data-view="todo"], body[data-view="news"] .view[data-view="news"] { display: flex; }
 .scroll { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; --a: 0px; --b: 0px; mask: linear-gradient(transparent, #000 var(--a), #000 calc(100% - var(--b)), transparent); }
 .scroll::-webkit-scrollbar { display: none; }
 .scroll.up { --a: 18px; } .scroll.down { --b: 22px; }
@@ -152,6 +152,15 @@ body.dropping #drophere { opacity: 1; }
 .wrong { margin: 8px 12px 0; font-size: 12.5px; line-height: 18px; color: var(--bad); text-wrap: pretty; }
 
 /* --- Settings ----------------------------------------------------------------------------------------------- */
+/* What's new. A big version has a bigger title than a repair. */
+#news-inner { padding: 0 20px 18px; user-select: text; }
+#news-inner h2 { margin: 2px 0 14px; font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--sub); } #news-inner article + h2 { margin-top: 26px; }
+#news-inner article { margin: 0 0 22px; } #news-inner h3 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 15px; line-height: 20px; font-weight: 640; } #news-inner .small h3 { font-size: 13.5px; }
+#news-inner h3 span { flex: 1; min-width: 0; text-wrap: balance; } #news-inner h3 time { font-size: 12px; font-weight: 500; color: var(--sub); font-variant-numeric: tabular-nums; }
+#news-inner h3 i { flex: none; padding: 0 7px; border-radius: 9px; background: var(--ink); color: var(--ground); font-size: 11px; line-height: 17px; font-weight: 600; font-style: normal; }
+#news-inner ul { margin: 5px 0 0; padding: 0; list-style: none; } #news-inner li { margin-top: 5px; font-size: 13px; line-height: 19px; font-weight: 450; color: var(--rest); text-wrap: pretty; }
+#news-inner .out { display: flex; align-items: center; gap: 12px; margin: 0 -8px 18px; padding: 10px 10px 10px 16px; border-radius: 20px; corner-shape: var(--curve); background: var(--card); } #news-inner .out b, #news-inner .out span { display: block; } #news-inner .out b { font-weight: 600; } #news-inner .out span { font-size: 12.5px; line-height: 17px; color: var(--sub); } #news-inner .grow { flex: 1; min-width: 0; }
+#news-inner .foot { margin: 4px 0 0; font-size: 12px; line-height: 17px; color: var(--sub); text-wrap: pretty; }
 #settings-inner { padding: 0 8px 16px; }
 #settings-inner h2 { margin: 22px 12px 8px; font-size: 13px; line-height: 18px; font-weight: 600; } #settings-inner h2:first-child { margin-top: 4px; }
 .group { overflow: hidden; border-radius: 20px; corner-shape: var(--curve); background: var(--card); }

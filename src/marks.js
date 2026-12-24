@@ -1,16 +1,19 @@
 // What Claude writes for the app, not for you: marks between double braces, and what goes on the whiteboard.
-//   {{hint 2}}  {{timer 60 | Tea}}  {{go 40 25}}  {{new}}  {{look}}  {{task Tea | 2026-12-28}}  {{done 3}}
+//   {{hint 2}}  {{step 1}}  {{timer 60 | Tea}}  {{go 40 25}}  {{new}}  {{look}}  {{task Tea | 2026-12-28}}  {{done 3}}
 //   {{music next}}  {{volume 30}}  {{note Buy ink}}  {{reach Notion | ...}}  {{do Notion | ...}}  {{nothing}}   ```board ... ```
 // They come out of the text before you see or hear it, also when only half of one has arrived.
-const NAMES = ['timer', 'go', 'new', 'hint', 'look', 'task', 'done', 'music', 'volume', 'note', 'reach', 'do', 'nothing', 'brief'];
+const NAMES = ['step', 'timer', 'go', 'new', 'hint', 'look', 'task', 'done', 'music', 'volume', 'note', 'reach', 'do', 'nothing', 'brief'];
 const HINT = /\s*\{\{\s*hint\s*(\d+)\s*\}\}\s*$/i, NEW = /^\s*\{\{\s*new\s*\}\}/i, LOOK = /^\s*(?:\{\{\s*new\s*\}\}\s*)?\{\{\s*look\s*\}\}/i, NOTHING = /^\s*\{\{\s*nothing\s*\}\}/i;
+const STEP = /\{\{\s*step\s*(\d+)[^}]*\}\}/i; // it explains something, and this is which piece of it
 const GO = /\{\{\s*go\s+(\d{1,3}(?:\.\d+)?)\s*[, ]\s*(\d{1,3}(?:\.\d+)?)\s*\}\}/i;
 const BOARD = /```[ \t]*board[^\n]*\n([\s\S]*?)(```[ \t]*\n?|$)/gi;
 
+const EASEL = /```[ \t]*easel[^\n]*\n[\s\S]*?(?:```[ \t]*\n?|$)/gi; // changes for a board in Ridge: easel.js reads them
 const half = (m) => { const [, two, word, more] = /^\s*\{(\{?)\s*([a-z]*)(.*)$/is.exec(m) || []; return two === undefined ? false : !two ? !word && !more : NAMES.some((k) => (more ? k === word.toLowerCase() : k.startsWith(word.toLowerCase()))); };
-const clean = (text) => String(text || '').replace(BOARD, '').replace(/\n?`{1,3}(?:[ \t]*b(?:o(?:a(?:rd?)?)?)?)?$/i, (m) => (/```|^\n?`{1,2}$/.test(m) && !/```$/.test(m) || m.trim() === '```' && (text.match(/```/g) || []).length % 2 ? '' : m))
-  .replace(/[ \t]*\{\{\s*(?:timer|go|new|look|task|done|music|volume|note|reach|do|nothing|brief)\b[^}]*\}\}[ \t]*\n?/gi, (m, at) => (at && !/\n$/.test(m) && /^\s|\s$/.test(m) ? ' ' : '')).replace(HINT, '').replace(/\s*\{\{?[^}]*\}?$/, (m) => (half(m) ? '' : m)).replace(/^\s+(?=\S)/, '').replace(/\n{3,}/g, '\n\n');
+const clean = (text) => String(text || '').replace(EASEL, '').replace(BOARD, '').replace(/\n?`{1,3}(?:[ \t]*(?:b(?:o(?:a(?:rd?)?)?)?|e(?:a(?:s(?:el?)?)?)?))?$/i, (m) => (/```|^\n?`{1,2}$/.test(m) && !/```$/.test(m) || m.trim() === '```' && (text.match(/```/g) || []).length % 2 ? '' : m))
+  .replace(/[ \t]*\{\{\s*(?:step|timer|go|new|look|task|done|music|volume|note|reach|do|nothing|brief)\b[^}]*\}\}[ \t]*\n?/gi, (m, at) => (at && !/\n$/.test(m) && /^\s|\s$/.test(m) ? ' ' : '')).replace(HINT, '').replace(/\s*\{\{?[^}]*\}?$/, (m) => (half(m) ? '' : m)).replace(/^\s+(?=\S)/, '').replace(/\n{3,}/g, '\n\n');
 const hintOf = (text) => { const m = HINT.exec(text); return m ? Number(m[1]) : 0; };
+const stepOf = (text) => { const m = STEP.exec(text); return m ? Number(m[1]) : 0; };
 const goOf = (text) => { const m = GO.exec(text); return m && m[1] <= 100 && m[2] <= 100 ? [Number(m[1]), Number(m[2])] : null; };
 const boardOf = (text) => [...text.matchAll(BOARD)].map((m) => m[1].trim()).filter(Boolean).join('\n').slice(0, 12000);
 
@@ -29,4 +32,4 @@ function signs(text, whole) {
   }
   return { text: clean(out + text.slice(at)), list };
 }
-module.exports = { clean, hintOf, goOf, boardOf, signs, SIGN, SIGNS, NEW, LOOK, NOTHING };
+module.exports = { clean, hintOf, stepOf, goOf, boardOf, signs, SIGN, SIGNS, NEW, LOOK, NOTHING };

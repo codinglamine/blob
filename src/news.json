@@ -1,0 +1,100 @@
+[
+  { "v": "1.10.0", "day": "2026-12-24", "title": "A page with every update", "wear": "none", "new": [
+    "Every update since the first one, on one page. It is in Settings, or say “what’s new”.",
+    "After an update he tells you once what changed.",
+    "Once a day he looks on GitHub for a newer version and tells you when there is one. Settings turns that off."
+  ] },
+  { "v": "1.9.2", "day": "2026-12-24", "title": "No more stopping in the middle of a sentence", "wear": "headset", "new": [
+    "His own voice, coming back from your speakers, no longer counts as you talking.",
+    "When you cut in, he keeps your first words too.",
+    "“Okay” and “yeah” no longer stop him. “No”, “wait” and “stop” still do.",
+    "Cut off before he did what he said he would do? He now knows it isn’t done."
+  ] },
+  { "v": "1.9.1", "day": "2026-12-24", "title": "Earlier chats, remembered", "wear": "none", "new": [
+    "Ask what you were doing before, and he knows.",
+    "“Show me my history” opens the list of your chats."
+  ] },
+  { "v": "1.9.0", "day": "2026-12-24", "title": "Help with your mind maps", "wear": "glasses", "new": [
+    "In Ridge he reads the mind map you have open, and adds to it or tidies it when you ask.",
+    "You can select and copy the words in his bubbles."
+  ] },
+  { "v": "1.8.2", "day": "2026-12-24", "title": "Free to move again", "wear": "none", "new": [
+    "You can drag him again after he has been the side panel in Ridge."
+  ] },
+  { "v": "1.8.1", "day": "2026-12-24", "title": "Explaining instead of describing", "wear": "glasses", "new": [
+    "“Explain what’s on my screen” teaches you the idea, not what the page looks like.",
+    "He speaks French out loud. His own French voice is too big for the download, so there he uses the one in Windows.",
+    "He goes back to his place after a visit to Ridge.",
+    "When Claude doesn’t answer, he asks once more by himself."
+  ] },
+  { "v": "1.8.0", "day": "2026-12-24", "title": "French, your files, and slower explanations", "wear": "beret", "new": [
+    "Talk to him in French and he answers in French.",
+    "He finds, opens, moves and renames your files. You see the list first, and “put it back” undoes it.",
+    "He makes, changes and deletes things in the accounts you connected, after you say yes to a card that names each one.",
+    "He explains one small piece at a time, with a question or an exercise after each."
+  ] },
+  { "v": "1.7.0", "day": "2026-12-24", "title": "A download for everyone", "wear": "none", "new": [
+    "Blob has a website, a download, and his code is on GitHub.",
+    "A setup for talking that says what it fetches before it does.",
+    "He tells you what is missing when Claude Code isn’t there yet."
+  ] },
+  { "v": "1.6.1", "day": "2026-12-24", "title": "Dates in the morning brief", "wear": "none", "new": [
+    "In Ridge, everything that is coming up in your brief has its date in front."
+  ] },
+  { "v": "1.6.0", "day": "2026-12-24", "title": "Better ears, your accounts, and pictures", "wear": "headset", "new": [
+    "A new speech model writes down what you say, and a tiny one listens for “hey Blob”.",
+    "He looks things up in Notion, Gmail and the other accounts you connected to Claude.",
+    "Pictures, videos and links on the whiteboard, and a large view.",
+    "Text you want to copy comes in a clean block with a button.",
+    "He says so once when your Claude plan is used up.",
+    "In Ridge he reads and changes your morning brief."
+  ] },
+  { "v": "1.5.3", "day": "2026-12-24", "title": "Your calendar", "wear": "none", "new": [
+    "Ask how your day looks and he knows what is planned. The calendar comes from the notch."
+  ] },
+  { "v": "1.5.2", "day": "2026-12-24", "title": "Small sounds, and no more getting stuck", "wear": "phones", "new": [
+    "Small sounds when he listens, when he got it, and while he thinks.",
+    "Asking about your day no longer crashes him, and an error no longer leaves him stuck."
+  ] },
+  { "v": "1.5.1", "day": "2026-12-24", "title": "New sunglasses and a moustache", "wear": "shades", "new": [
+    "Better sunglasses, and a moustache.",
+    "He stays away while a game or a film fills your screen."
+  ] },
+  { "v": "1.5.0", "day": "2026-12-24", "title": "Patience, music and notes", "wear": "phones", "new": [
+    "He waits when you pause in the middle of a sentence.",
+    "“Next song”, “volume to 30”, “take a note”: he passes it on to the notch."
+  ] },
+  { "v": "1.4.0", "day": "2026-12-24", "title": "Drawings that move", "wear": "none", "new": [
+    "Things on the whiteboard can move, like a rock that falls off a cliff.",
+    "He hears his name much better.",
+    "In Ridge he is the side panel."
+  ] },
+  { "v": "1.3.1", "day": "2026-12-24", "title": "A whiteboard that stays beside him", "wear": "none", "new": [
+    "You can move the whiteboard, and he stays with it.",
+    "He points at what he is talking about, and says it in fewer words."
+  ] },
+  { "v": "1.3.0", "day": "2026-12-24", "title": "Your to-dos from Todoist", "wear": "glasses", "new": [
+    "To-dos and reminders come from Todoist, through your Claude account.",
+    "With the notch: it shows his timers, and the Copilot key calls him."
+  ] },
+  { "v": "1.2.1", "day": "2026-12-24", "title": "Lighter ears", "wear": "headset", "new": [
+    "Listening takes 80 MB less memory."
+  ] },
+  { "v": "1.2.0", "day": "2026-12-24", "title": "Little habits", "wear": "cap", "new": [
+    "Stars in his eyes, thoughts of his own, and a yawn when nobody calls him.",
+    "To-dos and reminders. They were in TickTick then, and moved to Todoist one version later."
+  ] },
+  { "v": "1.1.0", "day": "2026-12-24", "title": "A whiteboard, stairs and bubbles", "wear": "none", "new": [
+    "He draws graphs and worked maths on a whiteboard while he talks.",
+    "Send him somewhere and he flops down the stairs to get there.",
+    "What you both say is in small bubbles beside him.",
+    "A new subject gets a new chat, and he stops when you cut in.",
+    "He writes down what you say 4 to 8 times faster."
+  ] },
+  { "v": "1.0.0", "day": "2026-12-24", "title": "The first Blob", "wear": "bow", "new": [
+    "A drop of liquid on your screen, with Claude behind it. Click him, press a shortcut or say “hey Blob”.",
+    "Hints first on an exercise, the answer last.",
+    "He looks at your screen only when you ask about it.",
+    "Colours, shapes, clothes, a voice, and a menu when you point at him."
+  ] }
+]

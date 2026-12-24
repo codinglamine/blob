@@ -4,7 +4,8 @@
 // It goes to Claude with a question about it, or while you have it open. Each thing in it gets a number (b1, b2 ...), and Claude
 // answers with marks:  {{brief done b3}}  {{brief undo b3}}  {{brief drop b5}}  {{brief change b2 | title | note}}
 //                      {{brief add needs | title | note}}
-const briefish = (t) => /\b(?:morning|daily|my|the|this)\s+brief(?:ing)?\b|\bbrief(?:ing)?\s+(?:page|today)\b/i.test(String(t || ''));
+const { bare } = require('./french');
+const briefish = (t) => /\b(?:morning|daily|my|the|this)\s+brief(?:ing)?\b|\bbrief(?:ing)?\s+(?:page|today)\b/i.test(String(t || '')) || /\b(?:mon|le|du|ce) (?:brief|briefing|point du matin|resume du matin)\b/.test(bare(t));
 const PARTS = { start: 'The one thing to start with', today: 'Today, hour by hour', needs: 'Needs them', did: 'What the daily agent did', offers: 'What it offers to do', coming: 'Coming up' };
 const tidy = (t, n) => String(t || '').replace(/[{}<>|\s]+/g, ' ').trim().slice(0, n);
 

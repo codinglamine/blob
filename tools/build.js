@@ -7,6 +7,7 @@ const pe = require('./win/pe-resources'), { cutFuses } = require('./win/fuses'),
 const root = path.join(__dirname, '..'), dist = [path.join(root, 'node_modules', 'electron', 'dist'), path.join(os.homedir(), '.orbe-dev', 'node_modules', 'electron', 'dist')].find((d) => fs.existsSync(path.join(d, 'electron.exe'))), out = path.join(root, 'out', 'Blob');
 const { version } = require('../package.json');
 
+{ const [top] = require('../src/news.json'); if (top.v !== version) { console.error(`src/news.json has nothing about ${version} yet: write down what is new first.`); process.exit(1); } }
 if (!dist) { console.error('No Electron here yet: npm install'); process.exit(1); }
 if (!fs.existsSync(path.join(root, 'voice', 'model', 'bundle.json'))) console.log('Without voice/model it can\'t speak. See the README.');
 fs.rmSync(out, { recursive: true, force: true });
@@ -18,7 +19,7 @@ const exe = path.join(out, 'Blob.exe'); fs.renameSync(path.join(out, 'electron.e
 cutFuses(exe); // nobody can use it to run other code
 pe.edit(exe, { icon: path.join(root, 'assets', 'blob.ico'), decodePng, version: { ProductName: 'Blob', FileDescription: 'Blob', InternalName: 'Blob', OriginalFilename: 'Blob.exe', LegalCopyright: '', SquirrelAwareVersion: null, CompanyName: 'Blob', FileVersion: version, ProductVersion: version } });
 const app = path.join(out, 'resources', 'app');
-for (const f of ['src', 'voice', 'assets', 'package.json', 'README.md', 'LICENSE', 'THIRD-PARTY.md']) if (fs.existsSync(path.join(root, f))) fs.cpSync(path.join(root, f), path.join(app, f), { recursive: true, filter: (x) => !x.includes('__pycache__') });
+for (const f of ['src', 'voice', 'assets', 'package.json', 'README.md', 'LICENSE', 'THIRD-PARTY.md']) if (fs.existsSync(path.join(root, f))) fs.cpSync(path.join(root, f), path.join(app, f), { recursive: true, filter: (x) => !x.includes('__pycache__') && !(process.argv.includes('zip') && path.basename(x) === 'fr' && path.basename(path.dirname(x)) === 'model') }); // the French voice is another 340 MB: not in the download
 fs.renameSync(path.join(out, 'LICENSE'), path.join(out, 'LICENSE.electron.txt')); fs.copyFileSync(path.join(root, 'LICENSE'), path.join(out, 'LICENSE.txt')); fs.copyFileSync(path.join(root, 'THIRD-PARTY.md'), path.join(out, 'THIRD-PARTY.md'));
 for (const f of ['Set up talking.cmd', 'set-up-talking.ps1', 'Read me first.txt']) fs.copyFileSync(path.join(__dirname, 'extra', f), path.join(out, f));
 console.log('made', out);

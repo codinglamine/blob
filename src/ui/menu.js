@@ -9,6 +9,7 @@ const ICONS = {
   board: '<rect x="3" y="4" width="18" height="13" rx="2.500"/><path d="M7 13c2-5 3.500-5 5-2s3 1.500 5-2M9 21l1.500-4M15 21l-1.500-4"/>',
   spot: '<path d="M4 5.500h5v4.500h5v4.500h5V19"/><path d="M16 16.500l3 3 2.500-3"/>',
   new: '<path d="M12 5v14M5 12h14"/>',
+  news: '<path d="M5 6.500h8M5 12h14M5 17.500h14"/><circle cx="18" cy="6.500" r="1.600"/>',
   settings: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/>',
   hide: '<path d="M3.500 12S6.500 6 12 6s8.500 6 8.500 6-3 6-8.500 6-8.500-6-8.500-6Z"/><path d="M4.500 19.500l15-15"/>',
   quit: '<path d="M12 4v7"/><path d="M7.300 7.200a7 7 0 1 0 9.400 0"/>',

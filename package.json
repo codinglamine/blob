@@ -1,7 +1,7 @@
 {
   "name": "blob",
   "productName": "Blob",
-  "version": "1.7.0",
+  "version": "1.10.0",
   "description": "A drop of liquid that floats on your screen. It thinks with Claude.",
   "main": "src/main.js",
   "private": true,

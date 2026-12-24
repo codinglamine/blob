@@ -1,0 +1,7 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { wantsList, backish, pastStory } = require('../src/past');
+test('show me the list', () => { for (const t of ['show me my history', 'Can I see my old chats?', 'open our earlier conversations please', 'Ouvre l’historique']) assert.ok(wantsList(t), t); for (const t of ['show me the history of Portugal', 'can I see what we were doing before?', 'open the chat']) assert.ok(!wantsList(t), t); });
+test('it is about what you did before', () => { for (const t of ['Uh can I see what we were doing before?', 'what did you say earlier', 'where were we', 'do you remember my essay', 'Qu’est-ce qu’on disait la dernière fois ?']) assert.ok(backish(t), t); for (const t of ['what happened before the war', 'explain this earlier theorem', 'draw a wave']) assert.ok(!backish(t), t); });
+const now = 1e12, chats = [{ id: 'a', title: 'now', at: now, msgs: [{ role: 'user', text: 'hi' }] }, { id: 'b', title: 'Essay plan', at: now - 3 * 60000, msgs: [{ role: 'user', text: 'Is my plan good?' }, { role: 'claude', text: 'A source is {{do x}} missing.' }] }];
+test('what goes along', () => { assert.equal(pastStory(chats, 'a', false, now), 'The last chat, 3 minutes ago, was about: Essay plan'); const s = pastStory(chats, 'a', true, now); assert.match(s, /They: Is my plan good\?\n {2}You: A source is missing\./); assert.equal(pastStory([], 'a', true), 'There are none yet.'); assert.equal(pastStory(chats, 'a', false, now + 9e7), ''); });

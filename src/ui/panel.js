@@ -8,7 +8,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = d; return s; };
 const CROSS = '<path d="M18 6 6 18M6 6l12 12"/>', BOARD = '<rect x="3" y="4" width="18" height="13" rx="2.500"/><path d="M7 13c2-5 3.500-5 5-2s3 1.500 5-2M9 21l1.500-4M15 21l-1.500-4"/>', BELL = '<path d="M6 9.500a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4s2-1.500 2-6.500"/><path d="M10 19.500a2.200 2.200 0 0 0 4 0"/>', SCREEN = '<rect x="3" y="4.500" width="18" height="12.500" rx="3"/><path d="M9 20.500h6"/>';
 const STEPS = { think: 'Thinking', look: 'Looking at your screen', web: 'Searching the web', write: 'Writing', into: 'Looking in your account' };
-const drawSettings = settingsPage($('settings-inner'), app.send), drawTodo = todoPage($('todo-inner'), app.send);
+const drawSettings = settingsPage($('settings-inner'), app.send), drawTodo = todoPage($('todo-inner'), app.send), drawNews = newsPage($('news-inner'), app.send);
 
 // --- Its height: as tall as what is in it, up to what fits on the screen ------------------------------
 let tall = 0;
@@ -78,8 +78,8 @@ function message(m) {
   if (m.role === 'error' || m.role === 'note') return el('div', 'msg ' + m.role, m.text);
   if (m.role === 'ask') { // something in one of your accounts: what it will be, and a yes or a no
     const b = el('div', 'msg asks'), open = !m.how && state.pending === m.id; b.dataset.ask = m.id; b.dataset.key = `${m.how || ''}${state.pending === m.id}`; b.append(el('b', '', m.text)); if (m.detail) b.append(el('p', '', m.detail));
-    if (open) { const r = el('div', 'yn'), yes = el('button', 'yes', m.send ? 'Send' : 'Do it'), no = el('button', 'no', 'Don’t'); yes.type = no.type = 'button'; yes.onclick = () => app.send('agree', { id: m.id, yes: true }); no.onclick = () => app.send('agree', { id: m.id, yes: false }); r.append(yes, no); b.append(r); }
-    else { const s = el('span', 'how', m.how === 'done' ? (m.send ? 'Sent' : 'Done') : m.how === 'busy' ? 'Doing it' : m.how === 'bad' ? 'Didn’t work' : 'Not done'); if (m.link) { const l = el('button', 'to', 'Open'); l.type = 'button'; l.onclick = () => app.send('link', m.link); const r = el('div', 'yn'); r.append(s, l); b.append(r); } else b.append(s); }
+    if (open) { const r = el('div', 'yn'), yes = el('button', 'yes', m.word === 'send' ? 'Send' : m.word === 'delete' ? 'Delete' : 'Do it'), no = el('button', 'no', 'Don’t'); yes.type = no.type = 'button'; yes.onclick = () => app.send('agree', { id: m.id, yes: true }); no.onclick = () => app.send('agree', { id: m.id, yes: false }); r.append(yes, no); b.append(r); }
+    else { const s = el('span', 'how', m.how === 'done' ? (m.word === 'send' ? 'Sent' : 'Done') : m.how === 'busy' ? 'Doing it' : m.how === 'bad' ? 'Didn’t work' : 'Not done'); if (m.link) { const l = el('button', 'to', 'Open'); l.type = 'button'; l.onclick = () => app.send('link', m.link); const r = el('div', 'yn'); r.append(s, l); b.append(r); } else b.append(s); }
     return b;
   }
   if (m.role === 'claude') { const b = el('div', 'msg claude'); b.append(markdown(m.text)); if (m.board) { const c = el('button', 'onboard'); c.type = 'button'; c.append(icon(BOARD), el('span', '', 'Show the whiteboard')); c.onclick = () => app.send('board', m.board); b.append(c); } return b; }
@@ -90,7 +90,7 @@ function message(m) {
   if (with_.length) b.append(el('div', 'with', 'With ' + with_.join(', ')));
   return b;
 }
-const IDEAS = [['Help me with this exercise', 'Help me with the exercise on my screen.', true], ['Explain what’s on my screen', 'Explain what’s on my screen, simply.', true], ['Check what I wrote', 'Check what I wrote on my screen for mistakes.', true], ['Quiz me on this', 'Quiz me on what’s on my screen.', true], ['Pick a part of my screen', 'part', false]];
+const IDEAS = [['Help me with this exercise', 'Help me with the exercise on my screen.', true], ['Explain what’s on my screen', 'Help me understand what’s on my screen.', true], ['Check what I wrote', 'Check what I wrote on my screen for mistakes.', true], ['Quiz me on this', 'Quiz me on what’s on my screen.', true], ['Pick a part of my screen', 'part', false]];
 $('ideas').append(...IDEAS.map(([text, ask, seen], i) => {
   const b = el('button', 'idea'); b.type = 'button'; b.style.setProperty('--i', i); b.append(el('span', '', text)); if (seen) b.append(icon(SCREEN));
   b.onclick = () => { if (ask === 'part') app.send('part'); else if (ask) app.send('ask', { text: ask, screen: true, files: [] }); else { placeholder = 'What should I look up?'; input.placeholder = placeholder; input.focus(); } };
@@ -114,7 +114,7 @@ function drawChat() {
   }
   requestAnimationFrame(() => log.classList.remove('swap'));
   $('hero').hidden = asked; $('turn').hidden = !asked;
-  const last = msgs[msgs.length - 1], hint = !state.busy && last && last.hint;
+  const last = msgs[msgs.length - 1], hint = !state.busy && last && last.hint, piece = !state.busy && !hint && last && last.piece;
   $('turn').classList.toggle('busy', state.busy);
   const step = STEPS[state.step] || '';
   if ($('step').textContent !== step) { $('step').textContent = step; if (!calm.matches) $('step').animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' }); }
@@ -122,8 +122,8 @@ function drawChat() {
   $('copy').hidden = !msgs.some((m) => m.role === 'claude'); $('again').hidden = !state.canAgain;
   clearInterval(clock); tellTime(); if (state.busy) clock = setInterval(tellTime, 1000);
   // Under a hint: what you may want next. The answer is offered after three.
-  const chips = !hint ? [] : [['Another hint', 'Give me another hint.'], ['Check my try', null], ...(hint >= 3 ? [['Show the answer', 'Show me the answer, step by step.']] : [])];
-  const key = hint ? id + drawn : '';
+  const chips = piece ? [['Got it, go on', 'Got it, go on.'], ['Say it another way', 'I don’t get it yet. Say it another way.'], ['Give me an exercise', 'Give me a small exercise on this.']] : !hint ? [] : [['Another hint', 'Give me another hint.'], ['Check my try', null], ...(hint >= 3 ? [['Show the answer', 'Show me the answer, step by step.']] : [])];
+  const key = hint || piece ? id + drawn : '';
   if ($('hints').dataset.key !== key) { $('hints').dataset.key = key; $('hints').replaceChildren(...chips.map(([text, ask], i) => { const b = el('button', '', text); b.type = 'button'; b.style.animationDelay = `${i * 40}ms`; b.onclick = () => { if (ask) app.send('ask', { text: ask, files: [] }); else { input.value = 'Here’s my try: '; grow(); input.focus(); input.setSelectionRange(input.value.length, input.value.length); } }; return b; })); }
   $('hints').hidden = !chips.length;
   body.classList.toggle('asked', asked); setTitle(state.chat.title || 'Blob');
@@ -167,10 +167,11 @@ app.on('state', (s) => {
   document.documentElement.style.setProperty('--ox', s.origin.x + 'px'); document.documentElement.style.setProperty('--oy', s.origin.y);
   const moved = body.dataset.view !== s.view;
   body.dataset.view = s.view;
-  if (s.view !== 'chat') setTitle({ past: 'Earlier chats', todo: 'To-dos' }[s.view] || 'Settings');
+  if (s.view !== 'chat') setTitle({ past: 'Earlier chats', todo: 'To-dos', news: 'What’s new' }[s.view] || 'Settings');
   if (s.view === 'settings') drawSettings(s.settings, s);
   if (s.view === 'past') { $('past-inner').classList.toggle('still', !moved); drawPast(); }
   if (s.view === 'todo') drawTodo(s.tasks, moved);
+  if (s.view === 'news') { drawNews(s.news, s.friends); if (moved) $('news-inner').parentNode.scrollTop = 0; }
   if (s.view === 'chat') drawChat();
   hearing(s.voice);
   ready();

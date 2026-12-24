@@ -45,11 +45,14 @@ class Float {
   bounds() { this.at = this.at ? places.inside(this.at, this.r, this.area()) : this.home(); return this.box(this.at); }
   box(p) { return { x: Math.round(p.x - this.w / 2), y: Math.round(p.y - this.w / 2), width: this.w, height: this.w }; }
   move(p) { this.at = p; if (!this.win.isDestroyed()) this.win.setBounds(this.box(p)); if (this.moved) this.moved(); }
+  // Above its own panel and menu. Never while it is hidden: Windows would show the window again without the app knowing, and there
+  // it stands, a picture that can't be pulled or clicked.
+  top() { if (!this.win.isDestroyed() && this.win.isVisible()) this.win.moveTop(); }
   get going() { return this.walks && this.to ? this.to : this.at; } // where it will be in a moment
   place(p) { this.at = p; this.move(p ? places.inside(p, this.r, this.area(p)) : this.home()); }
   // A trip (moves.js): where it is sixty times a second, and a splat each time it lands on something.
   travel(trip, asked = false, to = null) {
-    this.halt(); clearInterval(this.glide); this.to = to;
+    this.halt(); clearInterval(this.glide); this.landing = null; this.to = to;
     return new Promise((done) => {
       const t0 = Date.now(); let hit = 0;
       this.walks = done; this.asked = asked;
@@ -71,14 +74,14 @@ class Float {
   halt() { if (!this.walks) return; clearInterval(this.glide); const done = this.walks; this.walks = null; this.at = { x: Math.round(this.at.x), y: Math.round(this.at.y) }; this.win.tell('pull', { x: 0, y: 0, turn: 0 }); done(); }
   // Let go: it glides to where it lands, like something with a little weight.
   land(vx, vy, to = places.landing(this.at, this.r, this.area(), vx, vy)) {
-    this.halt(); clearInterval(this.glide);
+    this.halt(); clearInterval(this.glide); this.landing = to; // where it is flying to
     return new Promise((done) => {
       let { x, y } = this.at, t = Date.now(); const stop = Date.now() + 900;
       this.glide = setInterval(() => {
         const now = Date.now(), dt = Math.min(0.04, (now - t) / 1000); t = now;
         for (let left = dt; left > 0; left -= 0.004) { const h = Math.min(left, 0.004); vx += ((to.x - x) * 210 - vx * 24) * h; vy += ((to.y - y) * 210 - vy * 24) * h; x += vx * h; y += vy * h; }
         const there = Math.hypot(to.x - x, to.y - y) < 0.6 && Math.hypot(vx, vy) < 8;
-        if (there || now > stop) { clearInterval(this.glide); this.move(to); done(); } else { this.move({ x, y }); this.win.tell('pull', { x: vx / this.d, y: vy / this.d }); }
+        if (there || now > stop) { clearInterval(this.glide); this.landing = null; this.move(to); done(); } else { this.move({ x, y }); this.win.tell('pull', { x: vx / this.d, y: vy / this.d }); }
       }, 8);
     });
   }
@@ -91,7 +94,7 @@ class Panel {
     if (this.win && !this.win.isDestroyed()) return this.win;
     this.win = make('panel.html', { width: 400, height: 400 });
     this.win.webContents.on('render-process-gone', () => this.destroy()); // the next click makes a new one
-    this.win.on('focus', () => { if (!this.float.win.isDestroyed()) this.float.win.moveTop(); }); // the blob stays on top of its own panel
+    this.win.on('focus', () => this.float.top()); // the blob stays on top of its own panel
     return this.win;
   }
   // Where it goes, worked out from where the blob is.
@@ -136,7 +139,7 @@ class Menu {
     Object.assign(this, { open: true, hover, box: { x: p.x, y: p.y, width: MENU, height }, away: 0 });
     w.setBounds({ x: p.x - MENU_AIR, y: p.y - MENU_AIR, width: MENU + MENU_AIR * 2, height: height + MENU_AIR * 2 });
     if (hover) w.showInactive(); else { w.show(); w.focus(); }
-    w.moveTop(); if (!at) this.float.win.moveTop();
+    w.moveTop(); if (!at) this.float.top();
     w.tell('show', { items, dark, ox, oy });
   }
   // The pointer has left the blob and its menu for a moment: it closes by itself.
@@ -157,8 +160,9 @@ class Menu {
 }
 
 // --- What it says ------------------------------------------------------------------------------------------
-// The last few things you said to each other, in small bubbles beside the blob: no window round them. They never
-// catch the mouse, and it goes away by itself when you have had the time to read it.
+// The last few things you said to each other, in small bubbles beside the blob: no window round them. Only the bubbles themselves
+// catch the mouse, so you can select and copy what they say; next to them every click goes through. It goes away by itself when
+// you have had the time to read it.
 const WORDS = { width: 350, height: 340 };
 class Words {
   constructor(float) { this.float = float; this.win = null; this.turn = 0; this.open = false; }
@@ -166,7 +170,7 @@ class Words {
   // off: the place on the screen it is explaining. The words go to the other side of it.
   async show(lines, { dark, for_ = 0, off = null }) {
     const mine = ++this.turn; clearTimeout(this.timer); this.for_ = for_; this.until = 0;
-    if (!this.win || this.win.isDestroyed()) { this.win = make('say.html', { ...WORDS, focusable: false }); this.win.setIgnoreMouseEvents(true); this.box = null; }
+    if (!this.win || this.win.isDestroyed()) { this.win = make('say.html', { ...WORDS, focusable: false }); this.win.setIgnoreMouseEvents(true); this.box = null; this.spots = []; this.over = false; }
     const w = this.win; await w.ready;
     if (mine !== this.turn || w.isDestroyed()) return;
     const { right, down, ...box } = places.words(this.float.at, this.float.r, WORDS, this.float.area(), off);
@@ -176,8 +180,11 @@ class Words {
     if (for_) this.until = Date.now() + for_;
   }
   say(text, { dark, ms }) { return this.show([{ id: 'say' + this.turn, who: 'blob', text }], { dark, for_: ms || 1900 + text.length * 55 }); }
-  // Called a few times a second. Your pointer on the words keeps them there.
+  has(list) { if (Array.isArray(list)) this.spots = list.slice(0, 8).filter((s) => s && [s.x, s.y, s.w, s.h].every(Number.isFinite)); }
+  // Called a few times a second. Your pointer on the words keeps them there, and makes them something you can select.
   watch(c) {
+    const on = !!(this.open && this.box && (this.spots || []).some((s) => c.x >= this.box.x + s.x && c.x < this.box.x + s.x + s.w && c.y >= this.box.y + s.y && c.y < this.box.y + s.y + s.h));
+    if (this.win && !this.win.isDestroyed() && on !== !!this.over) { this.over = on; this.win.setIgnoreMouseEvents(!on); this.win.tell('over', on); }
     if (!this.open || !this.until) return;
     const b = this.box; if (c.x > b.x && c.x < b.x + b.width && c.y > b.y && c.y < b.y + b.height) this.until = Math.max(this.until, Date.now() + 2500);
     if (Date.now() > this.until) this.close();
@@ -185,7 +192,7 @@ class Words {
   close() {
     this.turn++; if (!this.open) return;
     const w = this.win; this.open = false; clearTimeout(this.timer); if (!w || w.isDestroyed()) return;
-    w.tell('leave'); setTimeout(() => { if (!this.open && !w.isDestroyed()) w.hide(); }, 170);
+    this.over = false; this.spots = []; w.setIgnoreMouseEvents(true); w.tell('leave'); setTimeout(() => { if (!this.open && !w.isDestroyed()) w.hide(); }, 170);
     this.timer = setTimeout(() => { if (!this.open) this.destroy(); }, 60000); // its memory comes back too
   }
   destroy() { if (this.win && !this.win.isDestroyed()) this.win.destroy(); this.win = null; this.open = false; }

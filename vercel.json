@@ -3,5 +3,6 @@
   "framework": null,
   "installCommand": "echo nothing to install",
   "buildCommand": "node tools/site.js",
-  "outputDirectory": "out/site"
+  "outputDirectory": "out/site",
+  "cleanUrls": true
 }

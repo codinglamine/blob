@@ -1,5 +1,6 @@
 // Looking at your screen. Only called for a question that asks for it. The blob and its panel leave themselves out of the
 // picture, and the picture goes straight into the question: it is never written to disk.
+const { bare } = require('./french');
 const { desktopCapturer, screen } = require('electron');
 
 const LONG = 1920; // the longer side, in dots: enough to read small print, and no more than Claude looks at
@@ -26,6 +27,7 @@ async function look(display, own, part) {
 
 // "What's on my screen?", "look at this": saying it is asking for it. "How do I clean my screen" is not.
 const MEANT = /\b(on|at|from)\s+(my|the|this)\s+screen\b|\b(see|read|check|explain|describe|use|view|scan)\s+(my|the|this)\s+screen\b|\bwhat (i[’']?m|i am|am i) (looking at|seeing|working on)\b|\blook at (this|that|what i)\b|\bwhere (do|should|can) i (click|tap|press)\b|\b(which|what) (button|icon|tab|link|option)\b.*\b(click|press|tap)\b|^\W*(can you |please )?point (at|to|out)\b|\bshow me where\b|\bwhere([’']s| is) (the|that|my) .*\b(button|icon|tab|menu|link|setting|option|window)s?\b/i;
-const means = (text) => MEANT.test(text);
+const VU = /\b(?:sur|regarde|lis|explique|decris|verifie)(?:-moi)?\s+(?:mon|l'|cet)\s*ecran\b|\bregarde\s+(?:ca|ici|cette|ce que)\b|\bce que je (?:regarde|vois)\b|\bou\s+(?:est-ce que\s+)?(?:je|dois-je|il faut)\s+(?:dois\s+|peux\s+)?(?:cliquer?|appuyer?)\b|\bou\s+(?:est|se trouve)\s+(?:le|la|l'|mon|ma)\s*(?:bouton|icone|onglet|menu|lien|reglage|option|fenetre)\b|\bquel(?:le)?\s+(?:bouton|icone|onglet|lien|option)\b.*\b(?:clique|appu)|\bmontre-moi ou\b/;
+const means = (text) => MEANT.test(text) || VU.test(bare(text));
 
 module.exports = { look, means };

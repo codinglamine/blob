@@ -8,7 +8,7 @@ const { python } = require('./env');
 const REST = 4 * 60000, NEEDS = 'Talking needs a short setup first: open “Set up talking” in Blob’s folder.';
 
 class Ears {
-  constructor({ settings, tell, start = spawn }) { Object.assign(this, { settings, tell, start }); this.proc = null; this.on = false; }
+  constructor({ settings, tell, start = spawn }) { Object.assign(this, { settings, tell, start }); this.proc = null; this.on = false; this.bits = new Map(); }
 
   run() {
     clearTimeout(this.timer);
@@ -35,11 +35,12 @@ class Ears {
   cancel() { if (this.on) { this.on = false; this.say({ do: 'cancel' }); this.rest(); } }
   // A few words heard while nobody was talking to it: was it "hey Blob"? While it speaks itself: was it "stop"?
   // last: that was all of it, nothing more comes under this number.
-  maybe(b64, id, talking, last) { this.say({ do: 'name', data: b64, id, talking, last: last !== false }); }
+  // sure, began: what the window knows about it (float.js), kept until the words are there.
+  maybe(b64, id, talking, last, { sure = true, began = id } = {}) { this.bits.set(id, { sure, began }); if (this.bits.size > 20) this.bits.delete(this.bits.keys().next().value); this.say({ do: 'name', data: b64, id, talking, last: last !== false }); }
   listen() { this.say({ do: 'load' }); this.rest(); } // it is going to listen for its name: have that ready
 
   hear(m) {
-    if (m.name !== undefined) { this.rest(); if (m.stop) this.tell('stop'); else if (m.name) this.tell('called', { from: m.id }); else if (m.text !== undefined) this.tell('over', { text: m.text, from: m.id }); return; }
+    if (m.name !== undefined) { this.rest(); if (m.stop) this.tell('stop', { text: m.text }); else if (m.name) this.tell('called', { from: m.id }); else if (m.text !== undefined) { const { sure, began } = this.bits.get(m.id) || {}; this.tell('over', { text: m.text, from: began ?? m.id, sure: sure !== false }); } return; }
     if (!this.on) return;
     if (m.partial !== undefined) this.tell('partial', m.partial);
     else if (m.text !== undefined) { this.on = false; this.rest(); this.tell('text', m.text); }

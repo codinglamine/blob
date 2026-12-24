@@ -81,3 +81,10 @@ test('you go on talking while it thinks: the question comes back whole, and what
   assert.equal(q.text, 'I was thinking'); assert.ok(!b.busy && made.at(-1).dead); assert.deepEqual(b.chat.msgs.map((m) => m.text), ['What is inertia?', 'Staying as you are.', 'typed', 'Ok.']);
   b.ask({ text: 'I was thinking about mass', spoken: true }); const told = words(made.at(-1).told.at(-1)); assert.match(told, /Staying as you are/); assert.match(told, /I was thinking about mass/); assert.equal(b.takeBack().text, 'I was thinking about mass'); assert.equal(b.takeBack(), null);
 });
+test('the line hangs: it asks once more by itself, and a slow answer that has begun is left alone', async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), { b, made, happened } = setup(); b.slow = 40;
+  b.ask({ text: 'Hi', seen: true, pics: [{ type: 'image/jpeg', data: 'AAAA' }], thumb: 't' }); await wait(160); assert.equal(made.length, 2); assert.ok(made[0].dead); assert.ok(b.busy);
+  assert.equal(b.chat.msgs.length, 1); assert.equal(b.chat.msgs[0].thumb, 't'); assert.match(words(made[1].told[0]), /image[\s\S]*Hi$/); await wait(160); assert.equal(made.length, 2); // only once
+  made[1].text('Hello'); made[1].done(); assert.equal(happened.at(-1), 'answered'); assert.equal(b.chat.msgs.at(-1).text, 'Hello');
+  b.ask({ text: 'And?' }); made[1].text('Well'); await wait(160); assert.equal(made.length, 2); assert.equal(b.draft, 'Well'); b.stop(true); await wait(120); assert.equal(made.length, 2); assert.ok(!b.busy);
+});

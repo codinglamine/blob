@@ -27,6 +27,7 @@ import re
 import sys
 import threading
 import time
+import unicodedata
 
 os.environ.setdefault("OMP_NUM_THREADS", "1")       # numpy only does small sums here
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
@@ -46,9 +47,10 @@ CALL = " Hey Blob"              # its name
 HEY, BLOB = -9.0, -6.0          # how well a sound must fit the two words (see fits). Tried out on 252 recordings in six voices
 # How the tiny listener spells the name, in all kinds of accents. Too many things sound like this: that is why it is checked.
 SPELLED = """HEY BLOB|HI BLOB|A BLOB|HEY BLOG|A BLOG|HAY BLOB|HE BLOG|HEY BLOOD|A BLOOD|A LOVER|A LOVE|HEY LOVE|THEY LOVE|A BLUB|A BLAVER|A LIB
-A LIBRA|HABLO|HABILE|A BLAB|A BLAH|A GLOBE|HEY GLOBE|HEY LOB|A LEVEL|AND BLOG|HATE BLOB|OKAY BLOB|OKAY BLOG|HEY BLOCK|A BLOCK|HABOVE""".replace("\n", "|").split("|")
-NAME = re.compile(r"(?:^|[.!?,]\s+)\W*(?:hey|hi|hay|hei|ey|pay|paid|okay|ok|yo|hello)\W+(?:the\W+)?(?:blob|blobb|blobs|bob|blop|glob|blab|bloop|plop|blub|lob|blobby|blah|globe)\b[\s,.!?:-]*(.*)$", re.I | re.S)
-STOP = re.compile(r"^\W*(?:(?:hey|okay|ok)\W+)?(?:blob\W+)?(?:please\W+)?(?:stop|quiet|be quiet|enough|shut up|sh+|that's enough|okay stop)\b.{0,14}$", re.I)
+A LIBRA|HABLO|HABILE|A BLAB|A BLAH|A GLOBE|HEY GLOBE|HEY LOB|A LEVEL|AND BLOG|HATE BLOB|OKAY BLOB|OKAY BLOG|HEY BLOCK|A BLOCK|HABOVE
+E BLOB|EH BLOB|AY BLOB|THE BLOB|A BLOBE|E BLOG|EBLOB|ABLOB|A BLUFF|HEBLO|HE BLOB|EH BLOW|A BLOW|HE BLOW|E BLOW""".replace("\n", "|").split("|")
+NAME = re.compile(r"(?:^|[.!?,]\s+)\W*(?:hey|hi|hay|hei|ey|pay|paid|okay|ok|yo|hello|he|eh|et|dis|salut|coucou)\W+(?:the\W+|le\W+)?(?:blob|blobb|blobs|bob|blop|glob|blab|bloop|plop|blub|lob|blobby|blah|globe)\b[\s,.!?:-]*(.*)$", re.I | re.S)
+STOP = re.compile(r"^\W*(?:(?:hey|okay|ok)\W+)?(?:blob\W+)?(?:please\W+)?(?:stop|quiet|be quiet|enough|shut up|sh+|that's enough|okay stop|arrete(?: toi|-toi)?|tais-toi|chut+|silence|ca suffit|c'est bon)\b.{0,14}$", re.I)
 EMPTY = {"", "mm", "mhm", "mm-hmm", "uh", "um", "hmm", "you", "thank you"}   # what is written when there is only a noise
 
 loaded = {}                     # the models that are loaded, by name
@@ -279,13 +281,19 @@ class Room:
         return self.heard
 
 
+def its_name(hey, blob):
+    """In French the "hé" is short and sounds like nothing English, but "Blob" is then very clear. The other way round, with a
+    doubtful "hey" a doubtful "Blob" is something else: "les globules", "le globe"."""
+    return hey > HEY and blob > (BLOB if hey > -8 else BLOB + 1.2) or hey > -10.8 and blob > -2.8
+
+
 def fits_name(audio):
     """The second opinion, on the whole of it and on its beginning: the name comes first, and more words after it blur the picture."""
     m = load("check")
     for cut in dict.fromkeys((len(audio), RATE * 9 // 4, RATE * 3 // 2, RATE * 5 // 4)):
         if cut <= len(audio):
             hey, blob = fits(m, audio[:cut])
-            if hey > HEY and blob > BLOB:
+            if its_name(hey, blob):
                 return True
     return False
 
@@ -301,7 +309,8 @@ def named(data, talking=False, number=0, last=True):
         audio = sound([data])
         if talking:                             # it is speaking itself: every word counts, so the big model listens
             text = recognise(load("words"), louder(audio))
-            return tell(name=bool(NAME.search(text)), stop=bool(STOP.match(text)), id=number, text=text)
+            said = unicodedata.normalize("NFD", text).encode("ascii", "ignore").decode()      # "arrête" and "arrete" are the same word
+            return tell(name=bool(NAME.search(said)), stop=bool(STOP.match(said)), id=number, text=text)
         if not room or room.number != number or len(audio) < room.fed:
             room = Room(number)
         yes = room.feed(audio, last) and fits_name(audio)

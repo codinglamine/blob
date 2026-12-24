@@ -4,7 +4,7 @@ A drop of liquid that floats on your screen, with Claude behind it. Click it, pr
 with exercises (hints first, the answer last), draws on a whiteboard while it explains, searches the web, keeps your
 Todoist list, and looks at your screen only when you talk about it.
 
-It cannot click, type, run anything or open your files.
+It cannot click, type or run programs.
 
 (Ridge, a browser, and the notch are two other programs of mine. Blob works without them; what they add is then simply not there.)
 
@@ -108,6 +108,10 @@ bubbles while it thinks about something you said out loud, one for done and two 
 
 **When something breaks.** `ask` in `main.js` catches any error on the way to Claude, says so, and is ready for the next question.
 
+**What's new.** `src/news.json` is one list of every version, and three places read it: the page in the panel (`ui/news.js`), the website
+(`tools/site.js`) and `tools/build.js`, which refuses to build a version that is not in it. So a new version starts with a line there and the
+number in `package.json`. `updates.js` remembers which one you have read about, and asks GitHub once a day for the newest number.
+
 **Full screen.** Blob leaves when a game or a video fills the screen, and comes back afterwards. Call it and it does come. An Electron
 app can't see how big another program's window is, so `voice/full.py` asks Windows twice a second. It only looks at the size.
 
@@ -129,10 +133,26 @@ program that turns them into words with Parakeet, a speech model by Nvidia that 
 again a few times a second, so the words get better while you talk. It takes about 1 GB of memory, and leaves after twelve minutes
 without talking. Its own voice is Pocket TTS. Both run here: no sound leaves this PC.
 
+**French.** The ears and Claude know French by themselves. `french.js` does the rest: it tells which language a sentence is in by its
+little words ("le", "est", "the", "is"), and it turns a short command into the English one, so "monte le son" becomes "turn it up" and
+`remote.js` needs to know only one language. The French voice is a model four times as
+large as the English one (`tools/get_voice.py fr`), so making a sentence takes about as long as saying it: `French` in `speak.py` gives it
+a small head start, and hands over to the voice Windows has when the PC is too busy. Settings can choose that one for good.
+
+**Explaining.** `teach.md` tells Claude to explain one small piece at a time and to ask something after each. It begins such an answer with
+`{{step 2}}`. The app takes that out, and does three things with it: buttons under the answer, a slower voice with a rest after every
+sentence (`Slower` in `speak.py`), and 25 seconds to think instead of 5.
+
 **Your accounts.** `reach.js` starts a second Claude that can use the accounts you connected to Claude (Notion, Gmail and so on), for
-one errand, and only to look. To write or send something it first makes a *plan*: exactly what will be written. You see that, with
-a yes and a no. After your yes the app itself holds the door: Claude Code asks it before every step, and it lets that one thing
-through, word for word, one time. Deleting, sharing, inviting and paying are never let through. (`carry` is the part to read.)
+one errand, and only to look. To make, change, send or delete something it first makes a *plan*: the exact calls. You see them in plain
+words, with a yes and a no. A call to delete has only a number in it, so the app looks up which name the account itself gave to that number;
+can't it find one, then it refuses. After your yes the app itself holds the door: Claude Code asks it before every step, and it lets those
+calls through, word for word, each one time. Paying, and reading keys and passwords, are never let through. (`carry` is the part to read.)
+
+**Your files.** `files.js` is stricter still: Claude has no tool for files at all. It gets a list of names, sizes and dates, and answers with
+steps in JSON, such as `{"move": "Downloads/acids.pdf", "to": "Documents/School"}`. The app checks each one (is it in one of your six
+folders? is it part of a project? is that name free?), shows you the list, and moves the files itself after your yes. It writes down
+what it is going to do before it does it, in `moved.json`, and `undo` reads that backwards.
 
 **Pictures on the whiteboard.** Claude writes `picture periodic table` on the board, and `library.js` looks for it in Wikimedia
 Commons, the picture library of Wikipedia, which needs no account. A link is only shown when it came out of a web search, never
@@ -160,14 +180,16 @@ with a question that is about things to do, and can't reach any account itself.
 | `src/eye.js`, `src/ears.js`, `src/voice.js` | the picture of the screen; hearing; speaking |
 | `src/tasks.js`, `src/errand.js`, `src/clock.js` | the to-do list; the way to Todoist; timers |
 | `src/day.js`, `src/brief.js` | your calendar, for a question about your day; your morning brief |
-| `src/reach.js`, `src/accounts.md` | your accounts: looking, and writing after your yes |
+| `src/reach.js`, `src/accounts.md` | your accounts: looking, and making, changing or deleting after your yes |
+| `src/files.js`, `src/files.md` | your files: finding, opening, arranging, and putting back |
+| `src/french.js` | which language you speak, and short commands in French |
 | `src/library.js` | pictures, videos and pages for the whiteboard |
 | `src/turns.js`, `src/limit.js` | when you are done talking, what is a yes; when your plan is used up |
 | `src/door.js` | the private lines to the notch and Ridge |
 | `src/full.js`, `voice/full.py` | is something in full screen? |
 | `src/where.js`, `src/remote.js`, `src/lines.js` | "go to the top left"; "next song"; what it says by itself |
 | `src/store.js` | settings and chats on disk |
-| `src/prompt.md`, `src/hints.md` | what Claude is told, in plain English |
+| `src/prompt.md`, `src/teach.md`, `src/hints.md` | what Claude is told, in plain English |
 | `src/ui/` | the pages: `float`, `panel`, `say`, `board`, `large`, `menu`, `todo`, `settings`, and the drawing (`liquid`, `blob`, `acts`) |
 | `voice/` | `listen.py`: sound in, words out. A good one to read |
 | `tests/` | `npm test` checks the sums, the memory, the marks, the to-dos and the Claude part |
@@ -176,7 +198,7 @@ Good first reads: `places.js` (small, only sums), then `voice/listen.py`, then `
 
 ## Where your things are
 
-`%APPDATA%\Blob`: `settings.json`, `chats.json`, `todoist.json` (the names of connections it stays away from), `Blob.md` (your notes) and `log.txt` (only if something went wrong).
+`%APPDATA%\Blob`: `settings.json`, `chats.json`, `todoist.json` (the names of connections it stays away from), `moved.json` (which files it moved, the last ten times), `Blob.md` (your notes) and `log.txt` (only if something went wrong).
 Pictures of your screen are never saved. Questions, and the pictures you send with them, go to Claude through your own plan.
 
 ## Changing it

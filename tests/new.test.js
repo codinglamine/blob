@@ -34,3 +34,16 @@ test('the other programs can only say what they may, and nobody waits for one th
   const heard = [], other = net.createServer((x) => { x.on('error', () => {}); x.on('data', (m) => { x.write('{"by":"itself","open":false}\n{"ok":true,"timers":[]}\n'); }); }).listen('\\\\.\\pipe\\' + name + 'b'); await wait(20);
   let gone = 0; const l = new Line(name + 'b', { on: (m) => heard.push(m.open), gone: () => gone++ }); assert.deepEqual(await l.ask({ do: 'timers' }), { ok: true, timers: [] }); assert.deepEqual(heard, [false]); l.close(); await wait(40); assert.equal(gone, 1); other.close();
 });
+
+const { halts, goesOn } = require('../src/turns'), { Ears } = require('../src/ears');
+test('a "stop" with a scrap of its own voice stuck to it still counts', () => {
+  for (const t of ['Stop.', 'Let stop.', 'Arrête !', 'to do. Stop']) assert.equal(halts(t, 'Tomorrow is open from three.'), true, t);
+  for (const t of ['', 'Three.', 'the last bus stop is far away stop', 'I stopped']) assert.equal(halts(t, ''), false, t);
+  assert.equal(halts('bus stop.', 'You wait at the bus stop.'), false); // its own words
+  assert.equal(goesOn('Okay, yeah.'), false); assert.equal(goesOn('Can you also put maths'), true);
+});
+test('what the window knows about a sound comes back with its words', () => {
+  const got = [], ears = new Ears({ settings: () => ({ hey: true }), tell: (w, d) => got.push([w, d]) }); ears.say = () => {};
+  ears.maybe('x', 30, true, true, { sure: false, began: 12 }); ears.maybe('x', 40, true); ears.hear({ name: false, text: 'You look at my', id: 30 }); ears.hear({ name: false, text: 'Wait', id: 40 });
+  assert.deepEqual(got, [['over', { text: 'You look at my', from: 12, sure: false }], ['over', { text: 'Wait', from: 40, sure: true }]]);
+});

@@ -1,6 +1,7 @@
 // Your to-dos, in your own Todoist. errand.js does the reaching; this keeps the list, and turns words into days and times.
 // The Claude you talk to can't reach Todoist. It writes a mark, {{task Hand in maths | 2026-12-28 17:00}} or {{done 3}}, and this
 // does it.
+const { bare, dates } = require('./french');
 const DAY = 864e5, WAIT = 4000; // ticked by mistake? this long you can take it back
 const FRESH = 10 * 60000; // a list this new is not read again
 const ALL = '(overdue | 7 days | (no date & #Inbox))'; // late, this week, and what you once threw in without a day
@@ -13,7 +14,7 @@ const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 
 
 // "maths homework tomorrow at 5pm": what, and when. Anything it isn't sure of stays in the words.
 function whenOf(text, now = new Date()) {
-  let rest = ` ${text} `, day = null, time = null;
+  let rest = ` ${dates(text)} `, day = null, time = null;
   rest = rest.replace(/\s(?:at\s+)?(\d{1,2})(?:[:.](\d\d))?\s*(am|pm)(?=[\s,.!])|\s(?:at\s+)?(\d{1,2}):(\d\d)(?=[\s,.!])/i, (m, h, min, half, h2, min2) => {
     let a = Number(h ?? h2); const b = Number(min ?? min2 ?? 0); if (half) { if (a < 1 || a > 12) return m; a = (a % 12) + (/pm/i.test(half) ? 12 : 0); } if (a > 23 || b > 59) return m;
     time = [a, b]; return ' ';
@@ -39,7 +40,8 @@ function jobsIn(text) {
   return out.slice(0, 12);
 }
 // Is this about things to do? Only then does Claude get to see your list, and may it change something in it.
-const taskish = (text) => /\b(?:to-?\s?dos?|tasks?|remind(?:er|ers)?|todoist|due|agenda|list|don[’']?t (?:let me )?forget|tick(?:ed)? (?:it |that |the )?off|(?:have|got|need|left) to do|i (?:have|need) to|on (?:today|tomorrow)|homework|deadline|plan my|my (?:day|week)|add (?:it|that|this|a|an))\b/i.test(text);
+const FAIRE = /\b(?:taches?|rappel(?:le|s)?(?:-moi)?|todoist|ma liste|n'oublie pas|a faire|(?:je|on) (?:dois|doit)|il faut que je|devoirs?|echeance|coche|ajoute(?:-moi)?|planifie|ma (?:journee|semaine))\b/;
+const taskish = (text) => FAIRE.test(bare(text)) || /\b(?:to-?\s?dos?|tasks?|remind(?:er|ers)?|todoist|due|agenda|list|don[’']?t (?:let me )?forget|tick(?:ed)? (?:it |that |the )?off|(?:have|got|need|left) to do|i (?:have|need) to|on (?:today|tomorrow)|homework|deadline|plan my|my (?:day|week)|add (?:it|that|this|a|an))\b/i.test(text);
 
 class Tasks {
   constructor({ errand, tell = () => {}, now = () => new Date() }) { Object.assign(this, { errand, tell, now, list: [], loose: [], going: new Map(), at: 0, busy: null, error: '', on: true }); }

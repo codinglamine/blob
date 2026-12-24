@@ -26,10 +26,13 @@ const RULES = {
   model: ['balanced', one('quick', 'balanced', 'best')],
   plan: [false, yes], // never an API key that is set on this PC
   hints: [true, yes],
+  steps: [true, yes], // it explains one small piece at a time, and asks something after each
   sendTalk: [true, yes],
   aloud: ['talk', one('off', 'talk', 'always')], // when it answers out loud: never, when you spoke to it, always
   who: ['michael', one(...PEOPLE)], // whose voice it has
+  french: ['own', one('own', 'windows')], // its voice in French: its own, which is heavy, or the one Windows has
   accounts: [true, yes], // it may look into the accounts you connected to Claude; writing there always asks
+  files: [true, yes], // it may look up and arrange your files; every change asks first
   calendar: [true, yes], // your calendar goes along with a question about your day
   sounds: [true, yes], // small drops: it listens, it got it, it thinks
   hey: [false, yes],
@@ -40,6 +43,7 @@ const RULES = {
   openKey: ['Control+Alt+B', key],
   talkKey: ['Control+Alt+T', key],
   login: [true, yes],
+  updates: [true, yes], // once a day it asks GitHub whether there is a newer version
   at: [null, (v) => !!v && Number.isFinite(v.x) && Number.isFinite(v.y)], // where it floats
 };
 const KEEP = 60; // chats
@@ -73,7 +77,7 @@ class Store {
   // A chat goes to the top when something is said in it. A picture is remembered as a word, not as a picture.
   keep(chat) {
     if (!chat.msgs.some((m) => m.role === 'user')) return;
-    const plain = { id: chat.id, title: chat.title, at: Date.now(), msgs: chat.msgs.map(({ role, text, by, board, seen, files, hint }) => ({ role, text, ...(by ? { by } : null), ...(board ? { board } : null), ...(seen ? { seen: true } : null), ...(files ? { files } : null), ...(hint ? { hint } : null) })) };
+    const plain = { id: chat.id, title: chat.title, at: Date.now(), msgs: chat.msgs.map(({ role, text, by, board, seen, files, hint, piece }) => ({ role, text, ...(by ? { by } : null), ...(board ? { board } : null), ...(seen ? { seen: true } : null), ...(files ? { files } : null), ...(hint ? { hint } : null), ...(piece ? { piece } : null) })) };
     this.chats = [plain, ...this.chats.filter((c) => c.id !== chat.id)].slice(0, KEEP);
     this.write('chats.json', this.chats);
   }

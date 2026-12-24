@@ -6,9 +6,9 @@ A drop of liquid that lives on your Windows screen. Click him, press a shortcut 
 (hints first, the answer last), draws on a whiteboard while he explains, searches the web, and looks at your screen only when
 you talk about it. He thinks with Claude, through your own Claude Code.
 
-**[Download for Windows](https://github.com/codinglamine/blob/releases/latest/download/Blob-windows.zip)** or [meet him first](https://blob-lamine.vercel.app)
+**[Download for Windows](https://github.com/codinglamine/blob/releases/latest/download/Blob-windows.zip)** or [meet him first](https://blob-lamine.vercel.app). [What’s new](https://blob-lamine.vercel.app/whats-new)
 
-He can't click, type, run anything or open your files.
+He can't click, type or run programs.
 
 ## What you need
 
@@ -29,15 +29,20 @@ He can't click, type, run anything or open your files.
 | Menu | rest on him for half a second, or right-click |
 | Talk | Ctrl + Alt + T, or turn on "hey Blob" in Settings |
 | About your screen | "help me with question 3" |
+| Speak French | just do: he answers in the language you speak |
+| Tidy up | "put the PDFs in my downloads in a School folder" |
 | Move him | drag him, or say "go to the top left" |
 
 ## What goes where
 
 - Your questions, and one picture of the screen when you ask about it, go to Claude through your own account.
 - What you say out loud is written down on your PC, and his voice is made there too. No sound leaves it.
-- The accounts you connected to Claude (Notion, Gmail and so on): he may look things up there when you ask. Before anything is written or
-  sent, you see all of it and say yes or no. Settings turns this off.
+- The accounts you connected to Claude (Notion, Gmail and so on): he may look things up there when you ask. Before anything is made,
+  changed, sent or deleted, you see exactly what and say yes or no. He can't pay. Settings turns this off.
+- Your files: he can find, open, move and rename them in Desktop, Documents, Downloads, Pictures, Music and Videos. Names, sizes and dates
+  go to Claude, never what is in a file. You see every file before it moves, and "put it back" undoes it. Settings turns this off.
 - Settings and chats are in `%APPDATA%\Blob`. There is no server of mine, and nothing is measured.
+- Once a day he asks GitHub whether there is a newer version. Nothing about you goes along, and Settings turns it off.
 
 ## Good to know
 

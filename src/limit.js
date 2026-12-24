@@ -1,5 +1,5 @@
 // Your Claude plan has a limit. When it is used up, Claude Code says so in its own way:
-//   You've hit your 5-hour limit · resets 11:40am (Africa/Dakar) · out of usage credits
+//   You've hit your 5-hour limit · resets 11:40am (Europe/London) · out of usage credits
 // This reads until when that is, and says it in plain words. null: it is something else.
 const clockIn = (zone, ms) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(ms).map((x) => [x.type, Number(x.value)])); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute); };
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
