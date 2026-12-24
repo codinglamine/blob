@@ -5,7 +5,7 @@ html { background: #f2f2f3; scroll-behavior: smooth; }
 .top .logo { display: block; width: 74px; color: var(--ink); } .top .logo svg { display: block; width: 100%; }
 .news .get { display: flex; align-items: center; height: 46px; padding: 0 22px; border-radius: 23px; background: var(--ink); color: #f4f4f6; font-size: 15px; font-weight: 600; text-decoration: none; transition: transform 120ms ease; } .news .get:active { transform: scale(0.97); }
 .news h1 { padding: clamp(40px, 9vh, 110px) var(--edge) clamp(56px, 11vh, 130px); }
-.list { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 700px) minmax(0, 0.55fr); padding: 0 var(--edge); }
+.list { display: grid; grid-template-columns: minmax(188px, 1fr) minmax(0, 700px) minmax(0, 0.55fr); padding: 0 var(--edge); }
 .rail { position: relative; } #he { position: sticky; top: calc(46vh - 70px); width: 140px; height: 140px; margin: 0 auto; }
 .day { margin: 0 0 30px; color: #6d6d75; font-weight: 500; }
 .all article { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 24px; padding-bottom: clamp(52px, 8vh, 84px); scroll-margin-top: 34vh; }
