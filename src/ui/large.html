@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src data:; style-src 'self' 'unsafe-inline'">
+<title>Picture</title>
+<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="large.css">
+</head>
+<body>
+<main id="card">
+  <div id="view"><img id="pic" alt="" draggable="false"></div>
+  <footer><p><span id="title"></span><small id="by"></small></p>
+    <button class="ib" id="less" type="button" title="Smaller" aria-label="Smaller"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+    <button class="ib" id="more" type="button" title="Larger" aria-label="Larger"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button>
+    <button class="ib" id="page" type="button" title="Where it comes from" aria-label="Where it comes from"><svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3"/></svg></button>
+    <button class="ib" id="close" type="button" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </footer>
+</main>
+<script src="large.js"></script>
+</body>
+</html>

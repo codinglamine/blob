@@ -1,0 +1,7 @@
+/* In the film there is less to read, and it is bigger. */
+html { scrollbar-width: none; } html::-webkit-scrollbar { display: none; }
+.say p, .cue, .skip { display: none !important; } .end footer { display: none !important; } .bed { bottom: 40px !important; }
+#hand { position: fixed; z-index: 80; left: 0; top: 0; width: 30px; height: 30px; pointer-events: none; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.28)); }
+@media (max-width: 860px) {
+  .big { font-size: 50px !important; } .lead { font-size: 34px !important; bottom: 56px !important; } .end .big { font-size: 33px !important; top: 9vh !important; } :is(.stairs, .apart, .dress) .big { font-size: 50px !important; } .room { width: 80vw !important; bottom: 15vh !important; } .two, .two.flip { padding-top: 9.5vh !important; } .mid, .stairs .big, .dress .big { top: 9.5vh !important; } .parts b { font-size: 21px !important; } .closet .acts { display: none !important; } .ring { top: 50% !important; } .closet { bottom: 60px !important; } .panel { height: 56vh !important; margin-top: 8vh !important; } .chat { font-size: 19px !important; } .text { font-size: 17px !important; }
+}

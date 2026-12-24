@@ -1,0 +1,14 @@
+Blob
+
+1. Install Claude Code and sign in there with your own account: https://claude.com/claude-code
+2. Put this folder somewhere it can stay, then open Blob.exe.
+   Windows may say it doesn't know this app, because it isn't signed. "More info", then "Run anyway".
+3. To talk with him: open "Set up talking". It needs Python 3.10 or newer and downloads about 800 MB.
+   Without it everything else works.
+
+Click him to ask something. Right-click him for the menu. Questions go to Claude and count for your own account there.
+
+To remove him: right-click, Settings, turn off "Start with Windows", Quit. Then delete this folder and %APPDATA%\Blob.
+
+Blob is a hobby project by Ahmadou Lamine Diagne. Not made or supported by Anthropic.
+https://github.com/codinglamine/blob

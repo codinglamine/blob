@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Blob</title>
+<link rel="stylesheet" href="look.css">
+<style>
+  /* What you said to each other, in small bubbles: yours in its colour, its own like the panel. Newest nearest to the blob. */
+  body { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 14px 12px 10px; align-items: flex-start; transition: opacity 150ms ease-in; }
+  body.right { align-items: flex-end; } body.down { justify-content: flex-start; } body.out { opacity: 0; }
+  p { margin: 0; flex: none; max-width: 292px; padding: 8px 13px; border-radius: 18px; corner-shape: var(--curve); background: var(--ground); box-shadow: 0 0 0 0.5px var(--edge), 0 3px 10px var(--shade); font-size: 13.5px; line-height: 19px; font-weight: 520; white-space: pre-line; overflow-wrap: break-word; text-wrap: pretty; animation: up 260ms var(--out); transition: opacity 220ms ease; }
+  p.you { background: color-mix(in srgb, var(--ink) 16%, var(--ground)); }
+  p.old { opacity: 0.55; } p.note { padding: 3px 9px; border-radius: 11px; font-size: 11.5px; line-height: 15px; color: var(--sub); }
+  p.wait { color: var(--sub); }
+  p.wait::after { content: ''; display: inline-block; width: 4px; height: 4px; margin-left: 5px; border-radius: 50%; vertical-align: middle; background: currentColor; box-shadow: 7px 0 currentColor, 14px 0 currentColor; margin-right: 14px; clip-path: inset(-2px 0 -2px -2px); animation: dots 1100ms steps(3) infinite; }
+  @keyframes dots { from { clip-path: inset(-2px 0 -2px -2px); } to { clip-path: inset(-2px -21px -2px -2px); } }
+  @keyframes up { from { opacity: 0; transform: translateY(9px) scale(0.96); } }
+  @media (prefers-reduced-motion: reduce) { p, p.wait::after, body { animation: none; transition: none; } }
+</style>
+</head>
+<body>
+<script src="say.js"></script>
+</body>
+</html>

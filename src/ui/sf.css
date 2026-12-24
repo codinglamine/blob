@@ -1,0 +1,14 @@
+/* Fork: San Francisco, from the copy installed in Windows. It is Apple's and not free to pass on, so it isn't in
+   here: without it the next font of each list shows. The ranges give the in-between weights (550, 650) a neighbour. */
+@font-face { font-family: 'SF Pro Text'; font-weight: 1 449; src: local('SF Pro Text Regular'), local('SFProText-Regular'); }
+@font-face { font-family: 'SF Pro Text'; font-weight: 450 599; src: local('SF Pro Text Medium'), local('SFProText-Medium'); }
+@font-face { font-family: 'SF Pro Text'; font-weight: 600 690; src: local('SF Pro Text Semibold'), local('SFProText-Semibold'); }
+@font-face { font-family: 'SF Pro Text'; font-weight: 691 1000; src: local('SF Pro Text Bold'), local('SFProText-Bold'); }
+/* The cut for titles, 19 px and up. Drawn tighter, so it is set a touch loose: apple.com's +0.012 em at
+   19 px down to 0 at 40. The text cut follows Apple's table for apps: 11 px +0.006, 12 px 0, 13 px -0.006, 15 px -0.016. */
+@font-face { font-family: 'SF Pro Display'; font-weight: 1 449; src: local('SF Pro Display Regular'), local('SFProDisplay-Regular'); }
+@font-face { font-family: 'SF Pro Display'; font-weight: 450 599; src: local('SF Pro Display Medium'), local('SFProDisplay-Medium'); }
+@font-face { font-family: 'SF Pro Display'; font-weight: 600 690; src: local('SF Pro Display Semibold'), local('SFProDisplay-Semibold'); }
+@font-face { font-family: 'SF Pro Display'; font-weight: 691 1000; src: local('SF Pro Display Bold'), local('SFProDisplay-Bold'); }
+:root { --title: 'SF Pro Display', 'Inter', 'Segoe UI Variable Display', 'Segoe UI', sans-serif; }
+:where(body, button, input, select, textarea) { letter-spacing: -0.006em; }

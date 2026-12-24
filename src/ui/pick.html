@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Blob</title>
+<link rel="stylesheet" href="look.css">
+<style>
+  /* The screen goes a little darker; the box you draw stays clear. */
+  html, body { cursor: crosshair; }
+  body { background: rgba(0, 0, 0, 0.32); animation: dim 160ms ease-out; }
+  body.drawing { background: transparent; }
+  #box { position: fixed; border-radius: 10px; box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 9999px rgba(0, 0, 0, 0.42); }
+  #say { position: fixed; left: 50%; top: 40px; translate: -50% 0; padding: 9px 16px; border-radius: 20px; background: #000000; color: #ffffff; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.2), 0 6px 20px rgba(0, 0, 0, 0.35); transition: opacity 140ms ease; }
+  .drawing #say { opacity: 0; }
+  /* Pointing at one place: a ring as big as the blob follows the pointer. */
+  .spot, .spot * { cursor: none; }
+  #ring { position: fixed; left: 0; top: 0; border-radius: 50%; border: 2px dashed #ffffff; background: rgba(255, 255, 255, 0.14); }
+  @keyframes dim { from { background: transparent; } }
+  @media (prefers-reduced-motion: reduce) { body { animation: none; } }
+</style>
+</head>
+<body>
+<div id="box" hidden></div>
+<div id="ring" hidden></div>
+<div id="say">Draw a box round what you want to ask about. Esc to cancel.</div>
+<script src="pick.js"></script>
+</body>
+</html>

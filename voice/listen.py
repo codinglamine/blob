@@ -1,0 +1,374 @@
+"""Sound in, words out.
+
+Blob (src/ears.js) starts this program and talks to it in lines of JSON:
+
+    {"do": "load", "words": true}          your pointer is on the talk button: get ready
+    {"do": "begin"}                        you pressed talk
+    {"do": "sound", "data": "<base64>"}    a tenth of a second of sound, again and again
+    {"do": "end"}                          you stopped: write down everything
+    {"do": "cancel"}                       throw it away
+    {"do": "name", "data": "<base64>"}     a few words from the room: did somebody say "hey Blob"?
+                                           (with "talking": true Blob is speaking itself: what was said? You may be cutting in)
+
+It answers in lines of JSON too: {"partial": "what you said so"} while you talk, then {"text": "what you said."}
+Nothing is saved and nothing leaves the PC: the speech models run right here.
+
+There are three of them. Parakeet (NVIDIA) writes down what you say: big, but it goes through a sentence more than ten times
+faster than you say it. A tiny listener waits for "hey Blob": it costs next to nothing, so it can listen all day. What sounds
+like the name to that one is checked by a second small one (Whisper tiny), which is only woken for that.
+"""
+import base64
+import gc
+import json
+import math
+import os
+import queue
+import re
+import sys
+import threading
+import time
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")       # numpy only does small sums here
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("KMP_BLOCKTIME", "0")         # a thread with nothing to do sleeps at once. Waiting wide awake cost more than the work
+os.environ.setdefault("ONEDNN_PRIMITIVE_CACHE_CAPACITY", "0")
+os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+import numpy as np
+
+HOME = os.path.join(os.path.expanduser("~"), ".cache", "speech")
+WORDS = os.path.join(HOME, "parakeet-v3")
+SPOT = os.path.join(HOME, "kws", "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01")
+RATE = 16000                    # samples a second: what the models were trained on
+PAUSE = 0.28                    # seconds of quiet after which what you said until then stays as it is
+PIECE = 9                       # seconds: longer than this, and it is cut at the next pause. So a long story stays quick
+LEAVE = 12 * 60                 # seconds without a word: the big model goes, and its memory comes back
+CALL = " Hey Blob"              # its name
+HEY, BLOB = -9.0, -6.0          # how well a sound must fit the two words (see fits). Tried out on 252 recordings in six voices
+# How the tiny listener spells the name, in all kinds of accents. Too many things sound like this: that is why it is checked.
+SPELLED = """HEY BLOB|HI BLOB|A BLOB|HEY BLOG|A BLOG|HAY BLOB|HE BLOG|HEY BLOOD|A BLOOD|A LOVER|A LOVE|HEY LOVE|THEY LOVE|A BLUB|A BLAVER|A LIB
+A LIBRA|HABLO|HABILE|A BLAB|A BLAH|A GLOBE|HEY GLOBE|HEY LOB|A LEVEL|AND BLOG|HATE BLOB|OKAY BLOB|OKAY BLOG|HEY BLOCK|A BLOCK|HABOVE""".replace("\n", "|").split("|")
+NAME = re.compile(r"(?:^|[.!?,]\s+)\W*(?:hey|hi|hay|hei|ey|pay|paid|okay|ok|yo|hello)\W+(?:the\W+)?(?:blob|blobb|blobs|bob|blop|glob|blab|bloop|plop|blub|lob|blobby|blah|globe)\b[\s,.!?:-]*(.*)$", re.I | re.S)
+STOP = re.compile(r"^\W*(?:(?:hey|okay|ok)\W+)?(?:blob\W+)?(?:please\W+)?(?:stop|quiet|be quiet|enough|shut up|sh+|that's enough|okay stop)\b.{0,14}$", re.I)
+EMPTY = {"", "mm", "mhm", "mm-hmm", "uh", "um", "hmm", "you", "thank you"}   # what is written when there is only a noise
+
+loaded = {}                     # the models that are loaded, by name
+loading = threading.Lock()      # one at a time
+writing = threading.Lock()
+used = 0.0                      # when the big model was last needed
+turn = 0                        # goes up with every new sentence, so that an old one can't answer for it
+
+
+def tell(**answer):
+    """One line back to Blob."""
+    with writing:
+        try:
+            sys.stdout.write(json.dumps(answer) + "\n")
+            sys.stdout.flush()
+        except OSError:
+            os._exit(0)         # Blob is gone, so there is nobody to listen for
+
+
+def there(folder, *names):
+    """The files of a model. Without them it says so in words that help."""
+    out = [os.path.join(folder, n) for n in names]
+    for f in out:
+        if not os.path.exists(f):
+            raise FileNotFoundError(f"a part of the speech model is missing: {f}")
+    return out
+
+
+def load(what):
+    """A model, loaded the first time it is needed."""
+    global used
+    if what == "words":
+        used = time.monotonic()
+    with loading:
+        if what not in loaded:
+            if what == "words":
+                import sherpa_onnx
+                enc, dec, join, tok = there(WORDS, "encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
+                m = sherpa_onnx.OfflineRecognizer.from_transducer(encoder=enc, decoder=dec, joiner=join, tokens=tok, model_type="nemo_transducer",
+                                                                  num_threads=max(2, min(4, (os.cpu_count() or 4) // 2)), decoding_method="greedy_search")
+                recognise(m, np.zeros(RATE, dtype=np.float32))      # the first time is slow: do it now
+            elif what == "spot":
+                import sherpa_onnx
+                end = "epoch-12-avg-2-chunk-16-left-64"
+                enc, dec, join, tok = there(SPOT, f"encoder-{end}.int8.onnx", f"decoder-{end}.onnx", f"joiner-{end}.int8.onnx", "tokens.txt")
+                m = sherpa_onnx.KeywordSpotter(encoder=enc, decoder=dec, joiner=join, tokens=tok, keywords_file=spellings(tok), num_threads=1, max_active_paths=4)
+            else:
+                from faster_whisper import WhisperModel
+                try:                                            # it is on the disk already: don't ask the internet first
+                    m = WhisperModel("tiny.en", device="cpu", compute_type="int8", cpu_threads=2, local_files_only=True)
+                except Exception:
+                    m = WhisperModel("tiny.en", device="cpu", compute_type="int8", cpu_threads=2)
+                fits(m, np.zeros(RATE, dtype=np.float32))
+            loaded[what] = m
+        return loaded[what]
+
+
+def spellings(tokens):
+    """The name in the pieces of words the tiny listener knows, in a file, which is how it wants them."""
+    with open(tokens, encoding="utf-8") as f:
+        known = {line.split(" ")[0] for line in f}
+    rows = []
+    for name in SPELLED:
+        out = []
+        for word in name.split():
+            word = "\u2581" + word
+            while word:
+                n = next(n for n in range(len(word), 0, -1) if word[:n] in known)
+                out.append(word[:n])
+                word = word[n:]
+        rows.append(f"{' '.join(out)} :3.0 #0.05 @{name.replace(' ', '_')}")
+    import tempfile
+    path = os.path.join(tempfile.gettempdir(), "blob-names.txt")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(rows) + "\n")
+    return path
+
+
+def tidy():
+    """Nobody has talked for a while: the big model goes. It is back in a few seconds, and it starts to load the moment you call."""
+    while True:
+        time.sleep(30)
+        with loading:
+            if "words" in loaded and not talk.on and time.monotonic() - used > LEAVE:
+                del loaded["words"]
+                gc.collect()
+
+
+def sound(pieces):
+    """Bytes from Blob, as numbers between -1 and 1."""
+    return np.frombuffer(b"".join(pieces), dtype=np.int16).astype(np.float32) / 32768.0
+
+
+def recognise(m, audio):
+    """The words in a piece of sound."""
+    global used
+    used = time.monotonic()
+    s = m.create_stream()
+    s.accept_waveform(RATE, audio)
+    m.decode_stream(s)
+    text = s.result.text.strip()
+    return "" if text.lower().strip(" .!?,") in EMPTY else text
+
+
+def steps(m, audio):
+    """A piece of sound the way Whisper wants it: a hundred steps a second. It always works through thirty seconds, and fills up
+    what is missing with silence. Given only what was said and one second more, it does the same work four to eight times faster."""
+    f = m.feature_extractor(audio)
+    need = (int(len(audio) / RATE * 100) + 199) // 100 * 100        # whole seconds
+    f = f[:, :need] if f.shape[1] >= need else np.pad(f, ((0, 0), (0, need - f.shape[1])), constant_values=f.min())
+    return m.encode(f.astype(np.float32)), need
+
+
+def fits(m, audio):
+    """How well does "Hey Blob" fit this sound? Two numbers, for "hey" and for "Blob": 0 is perfect, -10 is something else.
+
+    Asking the model what was said and looking for the name in it goes wrong often: with an accent it writes "A blob" or "Hey
+    block". So it is asked the other way round: suppose somebody said "Hey Blob", how likely is this sound then?
+    """
+    from faster_whisper.tokenizer import Tokenizer
+    tok = Tokenizer(m.hf_tokenizer, False, task="transcribe", language="en")
+    heard, need = steps(m, audio)
+    p = m.model.align(heard, tok.sot_sequence, [tok.encode(CALL)], [need // 2])[0].text_token_probs
+    p = [math.log(max(x, 1e-6)) for x in p]
+    return p[0], sum(p[1:3]) / 2                            # Hey | Bl, ob
+
+# --- What you say, while you say it -------------------------------------------------------------------------
+class Talk:
+    """One sentence, or a long story. It is written down again and again while it grows, so that the last words can still change
+    the ones before. At a pause the part until there is done, once it is long enough: only what comes after is still open."""
+
+    def __init__(self, mine):
+        self.mine, self.on, self.pieces = mine, True, []
+        self.done, self.start = "", 0           # what won't change any more, and how many pieces that was
+        self.open, self.seen = "", 0            # the words after that, and how many pieces they were made from
+        self.lock = threading.Lock()            # one look at a time
+
+    def look(self, last=False):
+        """Write down what is new. True when the words have changed."""
+        with self.lock:
+            m = load("words")
+            n, before = len(self.pieces), self.text()
+            audio = sound(self.pieces[self.start:n])
+            if n == self.seen or last and self.seen and self.quiet_since(self.seen, n):
+                return False                    # nothing was said after the last look
+            self.open, self.seen = recognise(m, louder(audio)) if len(audio) > RATE * 0.3 else "", n
+            if not last and len(audio) > RATE * PIECE and paused(audio):
+                self.done, self.start, self.open = joined(self.done, self.open), n, ""
+            return self.text() != before
+
+    def text(self):
+        return joined(self.done, self.open)
+
+    def quiet_since(self, a, b):
+        rest = levels(sound(self.pieces[a:b]))
+        return len(rest) == 0 or rest.max() < max(0.006, np.percentile(levels(sound(self.pieces[self.start:b])), 90) * 0.3)
+
+    def follow(self):
+        """While you talk: the words so far, about three times a second."""
+        try:
+            while self.on and turn == self.mine:
+                new = len(self.pieces) - self.seen
+                if new < 3 or len(self.pieces) < 6:
+                    time.sleep(0.03)
+                    continue
+                t = time.monotonic()
+                if self.look() and self.on and turn == self.mine and self.text():
+                    tell(partial=self.text())
+                time.sleep(min(0.8, time.monotonic() - t))      # leave the PC some air
+        except Exception as e:
+            if turn == self.mine:
+                self.on = False
+                tell(error=f"The speech model could not start: {e}"[:300])
+
+    def finish(self):
+        self.on = False
+        try:
+            self.look(last=True)
+            if turn == self.mine:
+                tell(text=self.text())
+        except Exception as e:
+            tell(error=f"That could not be written down: {e}"[:300])
+
+
+def joined(a, b):
+    return f"{a} {b}" if a and b else a or b
+
+
+def louder(audio):
+    """Somebody who sits far from the microphone is as loud as somebody near it."""
+    top = float(np.percentile(np.abs(audio), 99.5)) if len(audio) else 0
+    return audio * min(12.0, 0.35 / top) if 0.0005 < top < 0.35 else audio
+
+
+def levels(audio):
+    """How loud it is, twenty times a second."""
+    return np.sqrt((audio[:len(audio) // 800 * 800].reshape(-1, 800) ** 2).mean(1)) if len(audio) >= 800 else np.zeros(0)
+
+
+def paused(audio):
+    """Has it been quiet for a moment, after something was said?"""
+    loud, n = levels(audio), int(PAUSE * RATE / 800)
+    top = np.percentile(loud, 90) if len(loud) else 0
+    return len(loud) > n and top > 0.004 and loud[-n:].max() < max(0.004, top * 0.3)
+
+
+# --- Its name -----------------------------------------------------------------------------------------------
+class Room:
+    """A few seconds of the room. They come in again and again while somebody speaks, a little longer every time; the tiny
+    listener only gets what is new."""
+
+    def __init__(self, number):
+        self.number, self.fed, self.heard = number, 0, False
+        self.stream = load("spot").create_stream()
+        self.stream.accept_waveform(RATE, np.zeros(RATE // 5, dtype=np.float32))
+
+    def feed(self, audio, last):
+        k = load("spot")
+        self.stream.accept_waveform(RATE, audio[self.fed:])
+        self.fed = len(audio)
+        if last:
+            self.stream.accept_waveform(RATE, np.zeros(RATE // 2, dtype=np.float32))
+        while k.is_ready(self.stream):
+            k.decode_stream(self.stream)
+            if k.get_result(self.stream):
+                self.heard = True
+                k.reset_stream(self.stream)
+        return self.heard
+
+
+def fits_name(audio):
+    """The second opinion, on the whole of it and on its beginning: the name comes first, and more words after it blur the picture."""
+    m = load("check")
+    for cut in dict.fromkeys((len(audio), RATE * 9 // 4, RATE * 3 // 2, RATE * 5 // 4)):
+        if cut <= len(audio):
+            hey, blob = fits(m, audio[:cut])
+            if hey > HEY and blob > BLOB:
+                return True
+    return False
+
+
+room = None
+rooms = queue.Queue()        # one after the other, in the order they were said
+
+
+def named(data, talking=False, number=0, last=True):
+    """Did somebody say "hey Blob"?"""
+    global room
+    try:
+        audio = sound([data])
+        if talking:                             # it is speaking itself: every word counts, so the big model listens
+            text = recognise(load("words"), louder(audio))
+            return tell(name=bool(NAME.search(text)), stop=bool(STOP.match(text)), id=number, text=text)
+        if not room or room.number != number or len(audio) < room.fed:
+            room = Room(number)
+        yes = room.feed(audio, last) and fits_name(audio)
+        if yes and "words" not in loaded:
+            threading.Thread(target=load, args=("words",), daemon=True).start()       # you are going to say something
+        tell(name=yes, stop=False, id=number)
+    except Exception as e:
+        print(e, file=sys.stderr, flush=True)
+        tell(name=False, id=number, **({"text": ""} if talking else {}))
+
+
+def listen():
+    while True:
+        named(*rooms.get())
+
+
+def calm():
+    """Everything else on the PC goes first."""
+    try:
+        import ctypes
+        k = ctypes.WinDLL("kernel32")
+        k.GetCurrentProcess.restype = ctypes.c_void_p
+        k.SetPriorityClass(ctypes.c_void_p(k.GetCurrentProcess()), 0x4000)
+    except Exception:
+        pass
+
+
+talk = Talk(0)
+talk.on = False
+
+
+def main():
+    global turn, talk
+    calm()
+    for work in (tidy, listen):
+        threading.Thread(target=work, daemon=True).start()
+    for line in sys.stdin:
+        try:
+            order = json.loads(line)
+        except ValueError:
+            continue
+        do = order.get("do")
+        if do == "load":
+            for what in ("words",) if order.get("words") else ("spot", "check"):
+                threading.Thread(target=ready, args=(what,), daemon=True).start()
+        elif do == "begin":
+            turn += 1
+            talk.on = False
+            talk = Talk(turn)
+            threading.Thread(target=talk.follow, daemon=True).start()
+        elif do == "sound":
+            talk.pieces.append(base64.b64decode(order["data"]))
+        elif do == "end":
+            threading.Thread(target=talk.finish, daemon=True).start()
+        elif do == "cancel":
+            turn += 1
+            talk.on = False
+        elif do == "name":
+            rooms.put((base64.b64decode(order["data"]), bool(order.get("talking")), order.get("id", 0), bool(order.get("last", True))))
+
+
+def ready(what):
+    try:
+        load(what)
+    except Exception as e:
+        print(e, file=sys.stderr, flush=True)       # it says so when you really talk
+
+
+if __name__ == "__main__":
+    main()

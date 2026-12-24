@@ -1,0 +1,9 @@
+/* A picture from the whiteboard, large. */
+body { display: grid; padding: 30px; }
+#card { min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 26px; corner-shape: var(--curve); background: var(--ground); box-shadow: 0 0 0 0.5px var(--edge), 0 10px 26px var(--shade); opacity: 0; }
+.in #card { opacity: 1; animation: in 240ms var(--out); } @keyframes in { from { opacity: 0; transform: scale(0.95); } } .out #card { opacity: 0; transform: scale(0.98); transition: opacity 110ms ease-in, transform 110ms ease-in; }
+#view { flex: 1; min-height: 0; margin: 10px 10px 0; border-radius: 17px; corner-shape: var(--curve); overflow: hidden; background: #fff; display: grid; place-items: center; cursor: zoom-in; touch-action: none; } .near #view { cursor: grab; } .near.held #view { cursor: grabbing; }
+#pic { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; transition: transform 180ms var(--out); will-change: transform; } .held #pic { transition: none; }
+footer { flex: none; display: flex; align-items: center; gap: 4px; padding: 10px 12px 12px 20px; } footer p { flex: 1; min-width: 0; margin: 0; } footer span, footer small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } footer span { font-weight: 600; } footer small { font-size: 12px; line-height: 16px; color: var(--sub); }
+.ib { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: var(--sub); transition: background-color 120ms ease, color 120ms ease, transform 120ms ease-out; } .ib:hover { background: var(--fill); color: var(--ink); } .ib:active { transform: scale(0.92); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Blob</title>
+<link rel="stylesheet" href="blob.css">
+<style>
+  html, body { height: 100%; margin: 0; background: transparent; overflow: hidden; user-select: none; }
+  body { display: grid; place-items: center; }
+  #host { touch-action: none; }
+  #host.air .bl-shadow { visibility: hidden; } /* head over heels it has no ground under it */
+  #host.in { animation: in 520ms linear; }
+  @keyframes in { 0% { opacity: 0; transform: scale(0.5); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); } 45% { opacity: 1; transform: scale(1.08, 1.05); animation-timing-function: ease-in-out; } 72% { transform: scale(0.98, 1.01); animation-timing-function: ease-in-out; } 100% { transform: none; } }
+  #host.out { opacity: 0; transform: scale(0.4); transition: opacity 130ms ease-in, transform 150ms ease-in; }
+  @media (prefers-reduced-motion: reduce) { #host.in { animation: none; } #host.out { transition: none; } }
+</style>
+</head>
+<body>
+<div id="host" role="button" aria-label="Blob"></div>
+<script src="liquid.js"></script>
+<script src="blob.js"></script>
+<script src="acts.js"></script>
+<script src="fx.js"></script>
+<script src="float.js"></script>
+</body>
+</html>

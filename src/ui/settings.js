@@ -1,0 +1,115 @@
+// The settings page. Each row says which setting it is (src/store.js knows what each may be); a change is sent at once and
+// the blob changes while you look at it.
+const NAMES = { blue: 'Blue', teal: 'Teal', green: 'Green', yellow: 'Yellow', red: 'Red', pink: 'Pink', purple: 'Purple', grey: 'Grey' };
+const SHAPE_NAMES = { drop: 'Drop', pebble: 'Pebble', bean: 'Bean', puddle: 'Puddle', clover: 'Clover', flower: 'Flower' };
+const WEAR_NAMES = { none: 'Nothing', beret: 'Beret', bow: 'Bow tie', glasses: 'Glasses', phones: 'Headphones', shades: 'Sunglasses', tache: 'Moustache' };
+const MANNER_SAYS = { sunny: 'Warm and light.', cheeky: 'Dry, with a joke now and then.', calm: 'Few words, no jokes.' };
+const MODEL_SAYS = { quick: 'Claude Haiku: the fastest, for small questions.', balanced: 'Claude Sonnet: quick, and good at exercises.', best: 'Claude Opus: the strongest. Slower, and it uses your limit faster.' };
+const keyName = (k) => (k ? k.split('+').map((p) => ({ Control: 'Ctrl', Super: 'Win' }[p] || p)).join(' + ') : 'None');
+
+function settingsPage(box, send) {
+  const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const set = (name, value) => send('set', { name, value });
+  const update = []; // one small function per row: puts the row as the settings are
+  let group = null;
+  const title = (text) => { box.append(make('h2', '', text)); group = make('div', 'group'); box.append(group); };
+  const line = (name, less, col) => {
+    const l = make('div', 'line' + (col ? ' col' : '')), g = make('div', 'grow'); g.append(make('div', '', name));
+    const under = make('div', 'less', less || ''); under.hidden = !less; g.append(under); l.append(g); group.append(l);
+    return { l, under };
+  };
+  const toggle = (id, name, less) => {
+    const { l, under } = line(name, typeof less === 'function' ? ' ' : less), i = make('input', 'switch'); i.type = 'checkbox'; i.setAttribute('aria-label', name);
+    i.onchange = () => set(id, i.checked); l.append(i); update.push((s) => { i.checked = s[id]; if (typeof less === 'function') under.textContent = less(); });
+    return l;
+  };
+  // For one of Ridge or the notch, two other programs: only there when that one has been seen on this PC.
+  const only = (friend, ...what) => { const row = toggle(...what); update.push(() => { row.style.display = state && state.friends && state.friends[friend] ? '' : 'none'; }); };
+  const choose = (id, name, options, says, col) => {
+    const { l, under } = line(name, says ? ' ' : '', col), seg = make('div', 'seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', name);
+    const all = Object.entries(options).map(([v, text]) => { const b = make('button', '', text); b.type = 'button'; b.setAttribute('role', 'radio'); b.onclick = () => set(id, v); seg.append(b); return [v, b]; });
+    l.append(seg); slidePill(seg, '.on', 240);
+    update.push((s) => { for (const [v, b] of all) { b.classList.toggle('on', s[id] === v); b.setAttribute('aria-checked', s[id] === v); } if (says) under.textContent = says[s[id]]; });
+  };
+  const button = (name, less, text, act) => { const { l } = line(name, less), b = make('button', 'btn', text); b.type = 'button'; b.onclick = act; l.append(b); return b; };
+
+  title('Look');
+  { const { l } = line('Colour', '', true), row = make('div', 'picks');
+    const all = Object.entries(NAMES).map(([c, name]) => { const b = make('button'), i = make('i'); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name); i.style.setProperty('--c', BLOB_COLORS[c]); b.append(i); b.onclick = () => set('color', c); row.append(b); return [c, b]; });
+    const own = make('label', 'own'), pick = make('input'); own.title = 'Any colour'; pick.type = 'color'; pick.setAttribute('aria-label', 'Any colour'); own.append(make('i'), pick); row.append(own);
+    pick.oninput = () => { set('custom', pick.value); set('color', 'custom'); };
+    l.append(row); slidePill(row, '.on', 240);
+    update.push((s) => { for (const [c, b] of all) b.classList.toggle('on', s.color === c); own.classList.toggle('on', s.color === 'custom'); own.classList.toggle('set', s.color === 'custom'); own.style.setProperty('--c', s.custom); if (document.activeElement !== pick) pick.value = s.custom; }); }
+  { const { l } = line('Shape', '', true), row = make('div', 'picks');
+    const all = Object.entries(SHAPE_NAMES).map(([shape, name]) => { const b = make('button'); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name); b.onclick = () => set('shape', shape); row.append(b); return [shape, b]; });
+    let drawn = '';
+    l.append(row); slidePill(row, '.on', 240);
+    update.push((s) => { const now = [s.color, s.custom].join(); if (now !== drawn) { drawn = now; for (const [shape, b] of all) b.innerHTML = blobSvg({ ...s, shape, wear: 'none', shades: false, tache: false }, 24); } for (const [shape, b] of all) b.classList.toggle('on', s.shape === shape); }); }
+  choose('size', 'Size', { s: 'Small', m: 'Medium', l: 'Large' });
+  { const { l } = line('Wears', '', true), row = make('div', 'picks');
+    const all = Object.entries(WEAR_NAMES).map(([w, name]) => { const b = make('button'); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name); b.onclick = () => set('wear', w); row.append(b); return [w, b]; });
+    let was = '';
+    l.append(row); slidePill(row, '.on', 240);
+    update.push((s) => { const now = [s.color, s.custom, s.shape].join(); if (now !== was) { was = now; for (const [w, b] of all) b.innerHTML = blobSvg({ ...s, wear: w, shades: w === 'shades', tache: w === 'tache' }, 24); } for (const [w, b] of all) b.classList.toggle('on', s.wear === w); }); }
+  toggle('dress', 'Dresses for the job', 'Glasses to read, headphones to listen, a nightcap to sleep.');
+  choose('theme', 'Panel', { system: 'Auto', light: 'Light', dark: 'Dark' });
+  choose('panel', 'Panel size', { m: 'Regular', l: 'Large' });
+  choose('button', 'Send button', { plain: 'Plain', blob: 'Blob’s colour' });
+
+  title('Character');
+  choose('character', 'What it’s like', { sunny: 'Sunny', cheeky: 'Cheeky', calm: 'Calm' }, MANNER_SAYS, true);
+  toggle('chatty', 'Says things by itself', 'A line in a bubble now and then: when you’re back, when it’s late.');
+  choose('roam', 'Moves around', { off: 'Off', some: 'A little', lots: 'A lot' }, { off: 'It stays where you put it.', some: 'Now and then it goes for a stroll, close to where you put it.', lots: 'It strolls along the whole edge of your screen.' }, true);
+
+  title('Answers');
+  choose('model', 'Claude', { quick: 'Quick', balanced: 'Balanced', best: 'Best' }, MODEL_SAYS, true);
+  toggle('plan', 'Only my Claude plan', 'Leaves out an API key that is set on this PC, so that nothing costs extra.');
+  toggle('hints', 'Hints first', 'On an exercise it gives hints, one at a time, and the answer last.');
+  button('Your own notes', 'How it should help you, in your words.', 'Open', () => send('notes'));
+
+  title('Your day');
+  button('Todoist', 'Your to-dos and reminders, through your Claude account.', 'Open', () => send('view', 'todo'));
+
+  toggle('accounts', 'Your accounts', () => {
+    const a = state && state.accounts, on = a && a.on.length ? a.on.join(', ') : 'The ones you connected to Claude, such as Notion and Gmail';
+    return `${on}. Blob looks something up there when you ask for something of yours. Before it writes or sends anything it shows you all of it.${a && a.off.length ? ` Not signed in: ${a.off.join(', ')}.` : ''}`;
+  });
+  only('notch', 'calendar', 'Calendar', 'From the notch. The names and times of what is planned go to Claude when you ask about your day, and only then.');
+
+  title('Talking');
+  toggle('sendTalk', 'Send when you stop talking', 'Off: the words wait in the box, so you can change them.');
+  choose('aloud', 'Answers out loud', { off: 'Never', talk: 'When I talk', always: 'Always' }, { off: 'It only writes.', talk: 'When you ask out loud, it answers out loud.', always: 'Also when you type.' }, true);
+  choose('who', 'Its voice', { michael: 'Michael', george: 'George', paul: 'Paul', eve: 'Eve', jane: 'Jane', vera: 'Vera' }, null, true);
+  toggle('sounds', 'Small sounds', 'A drop when it listens and when it got you, and soft bubbles while it thinks about what you said.');
+  toggle('hey', 'Listen for “hey Blob”', 'Always ready. Keeps the microphone open, with only a tiny listener awake. What it hears stays on this PC.');
+  toggle('goOn', 'Keep the conversation going', 'After “hey Blob” it listens again when it has answered. Say “stop” or “thanks” to end it.');
+
+  title('Shortcuts');
+  for (const [id, name] of [['openKey', 'Open and close'], ['talkKey', 'Talk']]) {
+    let wait = false, note;
+    const b = button(name, ' ', '', () => { wait = true; b.classList.add('wait'); b.textContent = 'Press keys'; send('keys-off'); });
+    b.classList.add('key'); note = b.previousSibling.querySelector('.less'); note.hidden = true;
+    const done = (value) => { wait = false; b.classList.remove('wait'); send('keys-on'); if (value !== undefined) set(id, value); else b.textContent = b.dataset.key; };
+    b.addEventListener('blur', () => { if (wait) done(); });
+    b.addEventListener('keydown', (e) => {
+      if (!wait) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.key === 'Escape') return done();
+      if (e.key === 'Backspace' || e.key === 'Delete') return done('');
+      const main = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : e.code === 'Space' ? 'Space' : /^F\d{1,2}$/.test(e.code) ? e.code : '';
+      const mods = [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean);
+      if (main && mods.some((m) => m !== 'Shift')) done([...mods, main].join('+'));
+    });
+    update.push((s, more) => { b.dataset.key = keyName(s[id]); if (!wait) b.textContent = b.dataset.key; const taken = more.taken && more.taken.includes(id); note.hidden = !taken; note.textContent = taken ? 'Another app has this one. Pick another.' : ''; });
+  }
+
+  title('Blob');
+  toggle('hover', 'Menu when you point at it', 'Off: right-click it for the menu.');
+  only('ridge', 'ridge', 'Side panel in Ridge', 'In Ridge, a click opens Claude at the side, and Blob goes into it.');
+  toggle('login', 'Start with Windows');
+  button('Place', 'Drag it anywhere. This puts it back in its corner.', 'Put back', () => send('home'));
+  button('Quit', 'It comes back the next time you start it.', 'Quit', () => send('quit'));
+  box.append(make('p', 'foot', 'Claude answers, through Claude Code, the way you signed in there. Two other models run on this PC only: Parakeet writes down what you say, and Pocket TTS is its voice. What you ask, and a picture of your screen when you ask for one, goes to Claude. So does your to-do list, but only when you ask about it. Your voice, your chats and these settings stay here.'));
+
+  return (s, more) => update.forEach((f) => f(s, more));
+}

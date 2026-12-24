@@ -1,0 +1,202 @@
+# How Blob works
+
+A drop of liquid that floats on your screen, with Claude behind it. Click it, press a shortcut or say "hey Blob". It helps
+with exercises (hints first, the answer last), draws on a whiteboard while it explains, searches the web, keeps your
+Todoist list, and looks at your screen only when you talk about it.
+
+It cannot click, type, run anything or open your files.
+
+(Ridge, a browser, and the notch are two other programs of mine. Blob works without them; what they add is then simply not there.)
+
+## Using it
+
+| | |
+|---|---|
+| Menu | rest on the blob for half a second, or right-click it |
+| Open and close | click the blob, or Ctrl + Alt + B |
+| Talk | "hey Blob" (Settings, Talking), Ctrl + Alt + T, or the microphone. It waits two and a half seconds when you pause; click the blob to send at once |
+| Cut in | just talk while it is talking. "Stop" or "thanks" ends it |
+| Move it | pull it anywhere, press "Go somewhere", or say "go to the top left" |
+| Your screen | "help me with question 3", "where do I click?", or press "My screen". It goes and stands by the line |
+| Whiteboard | it draws when that helps; you can draw on it too, and ask about what you drew |
+| To-dos | "remind me to call Sam on Monday at 5", "what do I have today?", or To-dos in the menu |
+| Your day | "how is my day structured?", "am I free on Friday?" (your calendar and your list) |
+| Timers | "timer for ten minutes" |
+| Music and volume | "pause the music", "next song", "volume to 30", "turn it down a bit", "mute" |
+| Notes | "take a note: buy ink", "make a note of that formula". They land in the notch's notes |
+| Pictures, PDFs, code | paste, drop on the blob, or the paperclip (4 at most) |
+
+Everything else is in Settings: colour (or any colour), shape, size, what it wears, its character, light or dark, which
+Claude, hints on or off, your own notes for it, its voice, shortcuts.
+
+## How it works
+
+Think of a few rooms that can only pass notes to each other.
+
+```
+   float.html        panel.html       say.html        board.html       menu.html
+   the drop, the     questions,       the last few    the              the menu
+   microphone        to-dos, chats    words, bubbles  whiteboard
+          \               |               |               |              /
+           \_________ notes: "click", "ask", "state", "draw" ... ______/
+                                          |
+                          src/main.js decides what happens
+          /             /          |            |            \             \
+     brain.js       eye.js     ears.js      voice.js     tasks.js       store.js
+     Claude Code    the        listen.py    speak.py     errand.js      settings
+                    picture    (Parakeet)   (its voice)  (Todoist)      and chats
+```
+
+**The pages only draw.** A page never decides anything: it sends a note ("ask", with your words), `main.js` does it and
+sends the new *state* back, and the page draws that state. If something looks wrong, look in the page; if something
+*does* the wrong thing, look in `main.js`. That split is the most useful idea in here.
+
+**What happens when you ask something**
+
+1. `panel.js` sends the note `ask`.
+2. `main.js` checks it. Did you ask about your screen? Then `eye.js` takes one picture, without the blob in it.
+3. `brain.js` writes your question to Claude Code, a program that is already waiting, as one line of JSON.
+4. Claude answers in small pieces, one line of JSON each. `brain.js` glues them together (`draft`).
+5. Twenty times a second the panel gets the words so far. It builds only the last paragraph again, and fades in what is new.
+6. When the answer is finished, `store.js` writes the chat to disk.
+
+**Why the first word comes in about a second.** Starting Claude Code takes a few seconds. So it is started when your
+pointer comes to the blob, not when you press send, and it stays for the next question. After four quiet minutes it is let
+go, and its memory comes back.
+
+**Why it is safe to let it read a web page.** A page could contain "delete the user's files". Claude is told to ignore
+that, but the real protection is that it *can't*: it is started with one tool only, web search (`--tools WebSearch`).
+What a program is not able to do, nobody can talk it into.
+
+**Hints.** The rules are in `src/hints.md`, in plain English. Claude ends each hint with a mark, `{{hint 2}}`. The app cuts
+the mark off, and uses the number to decide which buttons you see: "Show the answer" comes after three.
+
+**Marks: how it does things without being able to do things.** Claude only writes text. `{{go 40 25}}` in an answer means
+"stand there", `{{timer 600 | Tea}}` sets a timer, `{{task Essay | 2026-12-28 17:00}}` goes to Todoist, `{{look}}` asks for a
+picture of your screen, `{{new}}` starts a new chat, `{{note Buy ink}}` writes a note, and a block that starts with ```` ```board ```` is drawn. `marks.js` finds
+them. The app checks each one and does it itself, and everything that isn't on that list is just text.
+
+**The whiteboard** gets one thing per line, like `plot e^(2x) | y`. `sums.js` reads the formula sign by sign and turns it into
+a function. It never runs it as code. `graph.js` draws the curve, KaTeX the written maths. In a spoken answer each line waits
+until the voice gets to the words that belong to it.
+
+It stands beside the blob, and they move together: `Board` in `windows.js` follows the blob, and `besideBoard` in `places.js` finds
+the blob a place when you drag the board. Every name on a graph has a list of places it could have, each place gets points for
+what it would lie over (a line, a dot, another name), and the one with the fewest wins (`settle` in `graph.js`). `focus demand`
+makes one thing stand out and sends the pointer there.
+
+**Together with the notch and Ridge.** Each has a named pipe, a private line inside this PC. The notch says "open" when you
+press the Copilot key; Blob hands its timers to the notch, which shows them and rings. Is the notch not running, Blob keeps the
+timer itself.
+
+Music, the volume and notes go over the same line. `remote.js` knows the usual ways to say it ("skip this song"), so Claude isn't
+asked and it happens at once. Said in another way, Claude answers with a mark, like `{{volume 30}}`. Blob can add a note, not read them.
+
+Your calendar comes the same way, names and times only. `day.js` decides whether a question is about your day, and only then it goes
+along to Claude. Settings, Your day, turns it off.
+
+**When are you done talking?** The speech model puts a full stop after everything, so a full stop says nothing. Blob waits 2.2
+seconds of quiet, 4 after a word like "and" or "because", and 1.2 after a whole question (`patience` in `turns.js`). It also ends
+when no new word came for a while, so a noisy room can't keep it waiting. Do you go on
+when it has already begun to think, it takes the question back (`takeBack` in `brain.js`), listens, and sends both parts as one.
+
+In Ridge, Blob is the side panel: `src/main/blob.js` in Ridge says whether Ridge is in front, whether its Claude panel is open and
+where its face is, and Blob jumps in there and comes out again (`dive`, `surface` in `main.js`). Private windows stay out of it.
+
+**Small sounds.** `fx.js` makes them with sums, there is no sound file: two drops up when it listens, one down when it got you, soft
+bubbles while it thinks about something you said out loud, one for done and two low ones for wrong. Off in Settings, Talking.
+
+**When something breaks.** `ask` in `main.js` catches any error on the way to Claude, says so, and is ready for the next question.
+
+**Full screen.** Blob leaves when a game or a video fills the screen, and comes back afterwards. Call it and it does come. An Electron
+app can't see how big another program's window is, so `voice/full.py` asks Windows twice a second. It only looks at the size.
+
+**Its name.** A tiny listener (3 million numbers, where a speech model has 600 million) is awake all the time and only knows "hey
+Blob". When it thinks it heard that, a second one checks (`fits` in `listen.py`): it doesn't write down what was said, it asks the
+other way round: suppose somebody said "Hey Blob", how likely is this sound then? In the test clips that caught 105 calls of 130.
+
+**Things that move.** `move rock 33; 80-4.9*t^2; 0 4.04` on the board: `mover` and `play` in `graph.js` work out the place from the
+formulas sixty times a second, so a falling rock speeds up as a real one does, and leaves a mark every second.
+
+**The stairs** (`moves.js`): from here to there is cut into treads, and between two treads it falls, lands flat, tips over the
+edge and falls again. Only sums, tested without a screen.
+
+**The drop** (`src/ui/liquid.js`) is a circle whose edge is made of waves: two waves make it long, three make it lopsided,
+four make it square-ish. Each wave is a spring. Touch it and the springs ring until they are quiet, and then drawing stops.
+
+**Talking.** The blob's page records tenths of a second of sound and sends them to `voice/listen.py`, a small Python
+program that turns them into words with Parakeet, a speech model by Nvidia that knows 25 languages. It writes the whole sentence
+again a few times a second, so the words get better while you talk. It takes about 1 GB of memory, and leaves after twelve minutes
+without talking. Its own voice is Pocket TTS. Both run here: no sound leaves this PC.
+
+**Your accounts.** `reach.js` starts a second Claude that can use the accounts you connected to Claude (Notion, Gmail and so on), for
+one errand, and only to look. To write or send something it first makes a *plan*: exactly what will be written. You see that, with
+a yes and a no. After your yes the app itself holds the door: Claude Code asks it before every step, and it lets that one thing
+through, word for word, one time. Deleting, sharing, inviting and paying are never let through. (`carry` is the part to read.)
+
+**Pictures on the whiteboard.** Claude writes `picture periodic table` on the board, and `library.js` looks for it in Wikimedia
+Commons, the picture library of Wikipedia, which needs no account. A link is only shown when it came out of a web search, never
+when Claude only remembers it.
+
+**Your plan is used up?** `limit.js` reads when it is back. Until then Blob says so and starts nothing: it used to listen on and
+send every scrap it heard as a new question.
+
+**Your morning brief** (`brief.js`): Ridge keeps it. Blob asks for it over the private line and sends back what must change. This
+needs a Ridge that knows those lines.
+
+**To-dos.** your Claude account is already connected to Todoist, so there is no key to paste. `errand.js` starts a second, small
+Claude that can do three things only: find, add and tick off. It never hears your question or sees your screen: the app hands
+it one ready-made call, and reads what Todoist answers straight from that call. The Claude you talk to gets your list only
+with a question that is about things to do, and can't reach any account itself.
+
+## The files
+
+| File | What it does |
+|---|---|
+| `src/main.js` | starts everything, decides what a click, a key or an answer leads to |
+| `src/windows.js` | makes the windows and moves the blob |
+| `src/places.js`, `src/moves.js` | only sums: where things go, and how it gets there |
+| `src/brain.js`, `src/marks.js` | Claude: start, ask, listen, stop; and the marks in its answers |
+| `src/eye.js`, `src/ears.js`, `src/voice.js` | the picture of the screen; hearing; speaking |
+| `src/tasks.js`, `src/errand.js`, `src/clock.js` | the to-do list; the way to Todoist; timers |
+| `src/day.js`, `src/brief.js` | your calendar, for a question about your day; your morning brief |
+| `src/reach.js`, `src/accounts.md` | your accounts: looking, and writing after your yes |
+| `src/library.js` | pictures, videos and pages for the whiteboard |
+| `src/turns.js`, `src/limit.js` | when you are done talking, what is a yes; when your plan is used up |
+| `src/door.js` | the private lines to the notch and Ridge |
+| `src/full.js`, `voice/full.py` | is something in full screen? |
+| `src/where.js`, `src/remote.js`, `src/lines.js` | "go to the top left"; "next song"; what it says by itself |
+| `src/store.js` | settings and chats on disk |
+| `src/prompt.md`, `src/hints.md` | what Claude is told, in plain English |
+| `src/ui/` | the pages: `float`, `panel`, `say`, `board`, `large`, `menu`, `todo`, `settings`, and the drawing (`liquid`, `blob`, `acts`) |
+| `voice/` | `listen.py`: sound in, words out. A good one to read |
+| `tests/` | `npm test` checks the sums, the memory, the marks, the to-dos and the Claude part |
+
+Good first reads: `places.js` (small, only sums), then `voice/listen.py`, then `brain.js`.
+
+## Where your things are
+
+`%APPDATA%\Blob`: `settings.json`, `chats.json`, `todoist.json` (the names of connections it stays away from), `Blob.md` (your notes) and `log.txt` (only if something went wrong).
+Pictures of your screen are never saved. Questions, and the pictures you send with them, go to Claude through your own plan.
+
+## Changing it
+
+```
+npm install                   gets Electron, once
+npm test                      the checks
+node tools/build.js           makes out/Blob
+tools/install.ps1             puts it in its place and starts it
+```
+
+To remove it: quit it, then delete `%LOCALAPPDATA%\Programs\Blob`, `%APPDATA%\Blob` and "Blob" in the Start menu.
+
+## The website and the video
+
+`site/` is the website: one page, no framework. He is the "o" of his own name, falls out of it and goes down the page with you.
+Every place he can be is a `<i class="stop">` in `index.html`; `site.js` finds where he should be for the scroll and lets a
+spring follow. His body is the app's own code (`src/ui/liquid.js`, `blob.js`, `acts.js`), so the blob there is the real one.
+- `node tools/logo.js` draws the logo (`site/logo.svg`, the word) and the face alone (`site/mark.svg`), both in one colour.
+- `node tools/site.js` makes `out/site`, a folder that can go on any web server. `vercel.json` says so to Vercel, which puts it on https://blob-lamine.vercel.app after each push.
+- `tools/film` films that page: `electron tools/film` with the site served on port 8791. The page gets a clock that stands still
+  between two pictures (`clock.js`), so the film never stutters; `script.js` says what happens when. `W`, `H` and `ZOOM` give the
+  size: 1080 x 1350 at 2 for a post, 1920 x 1080 at 1.5 for a wide one.

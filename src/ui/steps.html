@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Blob</title>
+<link rel="stylesheet" href="look.css">
+<style>
+  /* The stairs it flops down: every step comes up just before it lands, gives a little, and is gone. */
+  i { position: absolute; height: 6px; margin-left: calc(var(--w) / -2); width: var(--w); border-radius: 3px; background: oklch(from var(--c) calc(l - 0.13) calc(c + 0.02) calc(h + 4)); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22); opacity: 0; animation: step 760ms linear both; animation-delay: var(--at); }
+  @keyframes step {
+    0% { opacity: 0; transform: translateY(7px) scaleX(0.6); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+    26% { opacity: 1; transform: none; } 42% { transform: none; animation-timing-function: ease-out; }
+    50% { transform: translateY(5px); animation-timing-function: ease-in-out; } 66% { opacity: 1; transform: translateY(-1px); animation-timing-function: ease-in; }
+    100% { opacity: 0; transform: translateY(4px) scaleX(0.94); }
+  }
+</style>
+</head>
+<body>
+<script src="steps.js"></script>
+</body>
+</html>
