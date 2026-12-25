@@ -1,4 +1,26 @@
 [
+  { "v": "1.13.0", "day": "2026-12-25", "title": "Places on a map, your mail as a list", "wear": "beret", "new": [
+    "“Find a florist near me”: a map on the whiteboard with you on it, and a list with addresses, hours and phone numbers, the nearest first.",
+    "It works for any place and any town, and “show me where I am” gives only the map. You can turn your location off in the settings.",
+    "“Open my Gmail” shows your mail as a list. Press one to open it, or press Reply and he writes an answer.",
+    "A mail he writes is a card you can write in. Send it, keep it as a draft in Gmail, or leave it.",
+    "“Remind me every Monday at five” works, and he also rings for tasks you made in Todoist on your phone."
+  ] },
+  { "v": "1.12.0", "day": "2026-12-25", "title": "Just reply to him, and tabs by voice", "wear": "headset", "new": [
+    "After every answer he listens on, so you can reply without calling him again. Say “thanks” when you are done.",
+    "What your PC plays no longer ends up in your question: a video, music, or somebody in a call.",
+    "Soft voices in the room are left out, and they no longer keep him waiting for you to finish.",
+    "“Switch to my Notion tab”, “next tab”, “go back to the last tab”: he does it in Ridge, in French too.",
+    "“Check my email” is much faster: the list is there in about two seconds.",
+    "He can save a file from a mail in your Downloads, after your yes."
+  ] },
+  { "v": "1.11.0", "day": "2026-12-25", "title": "Your daily brief, as a list he can read to you", "wear": "glasses", "new": [
+    "Say “read me my daily brief” and it comes up as a list, with what he is talking about lit up. “Show my brief” only shows it.",
+    "Ask what you have to do today and he goes through that same list with you.",
+    "Tick things off right there, and press Help me when you want to do one together.",
+    "He leaves out voices that are much softer than yours, like a video in the background. They used to end up in your question.",
+    "In Ridge he goes to the side again on your brief page too."
+  ] },
   { "v": "1.10.0", "day": "2026-12-24", "title": "A page with every update", "wear": "none", "new": [
     "Every update since the first one, on one page. It is in Settings, or say “what’s new”.",
     "After an update he tells you once what changed.",

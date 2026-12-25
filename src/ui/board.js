@@ -30,6 +30,7 @@ function draw(row) {
   if (cmd === 'sheet' || cmd === 'sketch') { const v = args().map((s) => sum(s)({})); const [x0, x1, y0, y1] = v.length >= 4 ? v : [0, v[0] || 100, 0, v[1] || 60]; if (!(x1 > x0 && y1 > y0)) throw new Error('no size'); sheet = new Sheet({ x0, x1, y0, y1 }); sheet.part = part; sheets.push(sheet); put(sheet.el); return 60; }
   if (cmd === 'slider') { const [name, a, b, c] = args(), from = sum(a)({}), to = sum(b)({}), start = c === undefined ? (from + to) / 2 : sum(c)({}), s = on().slide(name, from, to, start), e = make('label', 'slide come'), n = make('b', '', ''), i = make('input'), say = (v) => { n.textContent = `${name} = ${nice(Number(v.toFixed(2)))}`; }; Object.assign(i, { type: 'range', min: from, max: to, step: (to - from) / 200 }); i.value = start; i.oninput = () => { say(Number(i.value)); s.set(Number(i.value)); }; say(start); e.append(n, i); if (label) i.setAttribute('aria-label', label); put(e); return 260; }
   if (['picture', 'video', 'link'].includes(cmd)) return real(cmd, rest, label);
+  if (cmd === 'places') { const id = Number((/^#(\d+)/.exec(rest) || [])[1]); if (!id) return 0; sheet = null; const m = new PlaceMap(id); put(m.el).classList.add('come'); m.el.dataset.real = id; maps.set(id, m); if (came.has(id)) m.fill(came.get(id)); return 320; }
   const s = on();
   if (cmd === 'plot') { s.plot(rest, label, col); return 800; }
   if (cmd === 'curve') { const [fx, fy, t] = rest.split(';').map((x) => x.trim()), [a, b] = (t || '0..2*pi').split(/\.\.|\s+/).map(num); s.curve(fx, fy, a, b, label, col); return 800; }
@@ -66,7 +67,7 @@ function real(cmd, rest, label) {
   e.dataset.real = id; put(e); things.push({ name: label || m[2], part, row: e }); if (came.has(id)) fill(came.get(id)); return 320;
 }
 function fill(o) {
-  came.set(o.id, o); const e = list.querySelector(`[data-real="${o.id}"]`); if (!e) return; const low = $('scroll').scrollHeight - $('scroll').scrollTop - $('scroll').clientHeight < 60;
+  came.set(o.id, o); if (o.places) { const m = maps.get(o.id); if (m) m.fill(o); return; } const e = list.querySelector(`[data-real="${o.id}"]`); if (!e) return; const low = $('scroll').scrollHeight - $('scroll').scrollTop - $('scroll').clientHeight < 60;
   const small = e.querySelector('small');
   if (e.matches('.pic')) {
     if (o.none) { e.classList.remove('wait'); e.classList.add('none'); small.textContent = 'I couldn’t find a good picture of this.'; return fit(); }
@@ -85,7 +86,7 @@ function find(name, where) {
   const all = [...things, ...sheets.flatMap((s) => s.things.map((t) => ({ ...t, sheet: s, part: s.part })))].filter((t) => !where || plainly(t.part || '').includes(plainly(where))), n = plainly(name), last = (f) => all.filter(f).pop();
   return last((t) => plainly(t.name) === n) || last((t) => t.tex && t.tex.replace(/\s/g, '') === name.replace(/\s/g, '')) || (n.length > 2 && (last((t) => plainly(t.name).startsWith(n)) || last((t) => ` ${plainly(t.name)} `.includes(` ${n} `)) || last((t) => ` ${n} `.includes(` ${plainly(t.name)} `))));
 }
-function calm_() { clearTimeout(off); tipAt = null; $('tip').classList.remove('on'); for (const e of list.querySelectorAll('.hot')) e.classList.remove('hot'); for (const e of list.querySelectorAll('.dim')) e.classList.remove('dim'); }
+function calm_() { clearTimeout(off); for (const m of maps.values()) m.light(0); tipAt = null; $('tip').classList.remove('on'); for (const e of list.querySelectorAll('.hot')) e.classList.remove('hot'); for (const e of list.querySelectorAll('.dim')) e.classList.remove('dim'); }
 function focus_(name, where) {
   if (!name) { calm_(); return 120; }
   const home = $('sheet').getBoundingClientRect(), xy = /^(-?[\d.]+)[ ,]+(-?[\d.]+)$/.exec(name); let t = find(name, where), p, lie = null;
@@ -93,6 +94,7 @@ function focus_(name, where) {
   if (!t) throw new Error('nothing is called that');
   for (const e of list.querySelectorAll('.hot')) e.classList.remove('hot'); for (const e of list.querySelectorAll('.dim')) e.classList.remove('dim');
   const box = (t.row || t.sheet.el).getBoundingClientRect();
+  if (t.on) { t.on(); const b = $('scroll'), r = t.row.getBoundingClientRect(), q = b.getBoundingClientRect(); if (r.top < q.top || r.bottom > q.bottom) t.row.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); clearTimeout(off); off = setTimeout(calm_, 11000); return 300; } // a place: its pin and its row, no pointer
   if (t.row) { t.row.classList.add('hot'); p = [Math.min(box.width - 8, (t.row.querySelector('.f') || t.row).getBoundingClientRect().width + 14), box.height / 2]; }
   else { const k = box.width / t.sheet.W, q = t.sheet.touch(t), dot = t.els.some((e) => e.matches('.dot')) ? 4 : 0; lie = q; p = [(q.x + q.fx * dot) * k, (q.y + q.fy * dot) * k]; if (t.els.length) { t.sheet.el.classList.add('dim'); for (const e of t.els) e.classList.add('hot'); } }
   const to = [box.x - home.x + p[0], box.y - home.y + p[1]], tip = $('tip'), view = $('scroll'), up = to[1] - view.scrollTop;
@@ -118,10 +120,10 @@ function step() {
   if (busy || !waiting.length) return;
   const row = waiting.shift(); let ms = 0; const had = list.children.length;
   try { ms = draw(row); if (ms) lines++; } catch (e) { console.info('board: left out', row, e.message); }
-  if (ms) { body.classList.add('used'); body.classList.remove('free'); fit(); const el = list.lastElementChild; if (el && list.children.length > had) $('scroll').scrollTo({ top: 1e6, behavior: calm.matches ? 'auto' : 'smooth' }); if (el && !/^\s*focus\b/i.test(row)) { const b = el.getBoundingClientRect(); app.send('drew', { x: b.x + b.width / 2, y: b.y + b.height / 2 }); } }
+  if (ms) { body.classList.add('used'); body.classList.remove('free'); fit(); const el = list.lastElementChild; if (el && list.children.length > had && !el.matches('.around')) $('scroll').scrollTo({ top: 1e6, behavior: calm.matches ? 'auto' : 'smooth' }); if (el && !/^\s*focus\b/i.test(row)) { const b = el.getBoundingClientRect(); app.send('drew', { x: b.x + b.width / 2, y: b.y + b.height / 2 }); } }
   busy = setTimeout(() => { busy = 0; step(); }, calm.matches ? 0 : waiting.length > 5 ? ms * 0.4 : ms * 0.85);
 }
-function wipe() { calm_(); for (const s of sheets) cancelAnimationFrame(s.frame); list.replaceChildren(); sheet = null; sheets = []; things = []; part = ''; lines = 0; mine = []; ink(); $('title').textContent = 'Whiteboard'; body.classList.remove('used'); fit(); }
+function wipe() { calm_(); for (const s of sheets) cancelAnimationFrame(s.frame); list.replaceChildren(); maps.clear(); sheet = null; sheets = []; things = []; part = ''; lines = 0; mine = []; ink(); $('title').textContent = 'Whiteboard'; body.classList.remove('used'); fit(); }
 function fit() { $('clear').hidden = $('ask').hidden = !lines && !mine.length; $('undo').hidden = !mine.length; app.send('tall', Math.ceil($('card').getBoundingClientRect().height)); }
 new ResizeObserver(() => fit()).observe($('card'));
 
@@ -130,7 +132,7 @@ let pen = null, onPic = null, from = [0, 0];
 const at = (e) => { const b = $('ink').getBoundingClientRect(); return [e.clientX - b.x, e.clientY - b.y]; };
 const smooth_ = (p) => p.length < 3 ? `M${p[0].join(' ')}L${p[p.length - 1].map((v) => v + 0.1).join(' ')}` : p.slice(1, -1).reduce((d, q, i) => `${d}Q${q[0].toFixed(1)} ${q[1].toFixed(1)} ${((q[0] + p[i + 2][0]) / 2).toFixed(1)} ${((q[1] + p[i + 2][1]) / 2).toFixed(1)}`, `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`);
 function ink() { $('ink').replaceChildren(...mine.map((p) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'path'); e.setAttribute('d', smooth_(p)); return e; })); }
-$('scroll').addEventListener('pointerdown', (e) => { if (e.button !== 0 || e.target.closest('.slide, .again, .page, .video, .turn, .pic small')) return; onPic = e.target.closest('.pic:not(.wait, .none) .frame'); from = [e.clientX, e.clientY]; calm_(); $('scroll').setPointerCapture(e.pointerId); pen = [at(e)]; mine.push(pen); body.classList.add('used'); ink(); });
+$('scroll').addEventListener('pointerdown', (e) => { if (e.button !== 0 || e.target.closest('.slide, .again, .page, .video, .turn, .pic small, .around')) return; onPic = e.target.closest('.pic:not(.wait, .none) .frame'); from = [e.clientX, e.clientY]; calm_(); $('scroll').setPointerCapture(e.pointerId); pen = [at(e)]; mine.push(pen); body.classList.add('used'); ink(); });
 $('scroll').addEventListener('pointermove', (e) => { if (!pen) return; for (const c of e.getCoalescedEvents ? e.getCoalescedEvents() : [e]) { const p = at(c), q = pen[pen.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 1.5) pen.push(p); } $('ink').lastElementChild.setAttribute('d', smooth_(pen)); });
 const lift = (e) => { if (!pen) return; pen = null; if (onPic && e && e.type === 'pointerup' && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 4) { mine.pop(); ink(); if (!mine.length && !lines) body.classList.remove('used'); app.send('large', Number(onPic.parentElement.dataset.real)); return; } // a click on a picture: large. A line over it: that is your pen
   app.send('mine', mine.length); fit(); };

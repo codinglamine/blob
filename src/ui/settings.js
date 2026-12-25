@@ -76,6 +76,7 @@ function settingsPage(box, send) {
     return `${on}. Blob looks something up there when you ask for something of yours. It can also make, change and delete there. Before it does, it shows you exactly what, and waits for your yes. It can’t pay.${a && a.off.length ? ` Not signed in: ${a.off.join(', ')}.` : ''}`;
   });
   toggle('files', 'Your files', 'It can find, open, move and rename files in Desktop, Documents, Downloads, Pictures, Music and Videos, and put them in the Recycle Bin. You see every file first. “Put it back” undoes the last time. Names, sizes and dates go to Claude, never what is in a file.');
+  toggle('here', 'Where you are', 'For “a florist near me”. Windows says where this PC is, only when you ask for something near you. OpenStreetMap, the free map, gets the spot to about a hundred metres. Claude only hears how far things are. Off: name the town yourself.');
   only('notch', 'calendar', 'Calendar', 'From the notch. The names and times of what is planned go to Claude when you ask about your day, and only then.');
 
   title('Talking');
@@ -85,7 +86,7 @@ function settingsPage(box, send) {
   { const row = choose('french', 'Its voice in French', { own: 'Its own', windows: 'Windows' }, { own: 'The same person as in English. Heavy: it takes over a gigabyte of memory while you talk.', windows: 'Light, and there at once, but another voice.' }, true); update.push(() => { row.style.display = state && state.friends && state.friends.french ? '' : 'none'; }); }
   toggle('sounds', 'Small sounds', 'A drop when it listens and when it got you, and soft bubbles while it thinks about what you said.');
   toggle('hey', 'Listen for “hey Blob”', 'Always ready. Keeps the microphone open, with only a tiny listener awake. What it hears stays on this PC.');
-  toggle('goOn', 'Keep the conversation going', 'After “hey Blob” it listens again when it has answered. Say “stop” or “thanks” to end it.');
+  toggle('goOn', 'Keep the conversation going', 'He listens again after every answer, so you can just reply. Say “stop” or “thanks” to end it.');
 
   title('Shortcuts');
   for (const [id, name] of [['openKey', 'Open and close'], ['talkKey', 'Talk']]) {

@@ -185,8 +185,18 @@ function chime() {
 
 // --- The microphone --------------------------------------------------------------------------------
 // Sound comes in tenths of a second. It knows by itself when you have stopped: a second and a half of quiet after words.
-const QUIET = 2500, NOTHING = 7000, AFTER = 5000, THINK = 25000, LONGEST = 120000; // AFTER: how long it waits for something more; THINK: the same, when it asked you something to work out
+const QUIET = 2500, NOTHING = 7000, AFTER = 15000, THINK = 25000, LONGEST = 120000; // AFTER: how long it waits for something more; THINK: the same, when it asked you something
 const PAST = 80; // pieces it can go back to: what you said while it was still recognising its name
+// How loud you are here. The microphone is not left to set its own volume: it turns the room up as soon as you are quiet, and then
+// somebody soft in the background is as loud as you were, and lands in your question. So everything is made louder by one number, and
+// only your own voice changes that number: it is kept, and a soft voice while you are quiet leaves it alone.
+const GOAL = 0.1; let you = Number(localStorage.getItem('you')) || 0, guess = 0; // you: your voice as the microphone gives it; guess: as long as it hasn't heard you yet
+const times = () => Math.min(40, Math.max(1, GOAL / Math.max(you || guess, 0.0025)));
+function learn(m) { // you have finished: how loud was that?
+  const l = (m.raws || []).sort((a, b) => a - b); m.raws = []; if (l.length < 8) return;
+  const now = l[Math.floor(l.length * 0.7)]; if (you && now < you * 0.4) return; // much softer than you: somebody else, or you are far away. That goes slowly
+  you = you ? you * 0.6 + now * 0.4 : now; localStorage.setItem('you', String(you));
+}
 let mic = null, want = 'off', told = false; // off | talk | name | over (it is speaking, and you may cut in)
 let patience = QUIET; // how long you may be silent before it thinks you are done; main.js sets it by what you said last
 app.on('patience', (ms) => { patience = ms; if (mic) mic.word = performance.now(); }); // it comes with every new word
@@ -216,7 +226,8 @@ async function openMic() {
   if (mic) return;
   const mine = mic = { start: performance.now(), spoke: 0, last: 0, levels: [], past: [], n: 0, bit: null, proved: -1e6 };
   try {
-    const how = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    // all: what this PC plays is taken out of what the microphone hears, whichever program it comes from: a video, music, somebody in a call.
+    const how = { channelCount: 1, echoCancellation: { ideal: 'all' }, noiseSuppression: true, autoGainControl: false };
     mine.stream = await navigator.mediaDevices.getUserMedia({ audio: how });
     // Listening through Bluetooth earphones makes everything you hear on them sound like a phone call: use the PC's own microphone.
     if (/hands-free|bluetooth|airpods|buds/i.test(mine.stream.getAudioTracks()[0].label)) {
@@ -231,7 +242,7 @@ async function openMic() {
     node.port.onmessage = (e) => { if (mic === mine) heard(mine, e.data); };
     mine.ctx.createMediaStreamSource(mine.stream).connect(node);
     mine.start = mine.beat = performance.now(); told = false;
-    app.send('mic', { open: true });
+    app.send('mic', { open: true, echo: String(mine.stream.getAudioTracks()[0].getSettings().echoCancellation) });
   } catch (err) {
     if (mic === mine) mic = null;
     shut(mine);
@@ -248,9 +259,11 @@ function floor(m, loud) { m.levels.push(loud); if (m.levels.length > 60) m.level
 function heard(m, piece) {
   m.beat = performance.now();
   let sum = 0; for (const v of piece) sum += v * v;
-  const loud = Math.sqrt(sum / piece.length), t = performance.now(), low = Math.min(0.03, floor(m, loud));
-  const own = want === 'talk' ? (m.own || 0) * 0.13 : 0, voice = loud > (want === 'over' ? Math.max(0.012, low * 3, echoes()) : want === 'name' ? Math.max(0.005, Math.min(0.014, low) * 2) : Math.max(0.007, low * 2.2, own)); // own: much softer than you is not you
-  if (voice && want === 'talk') m.own = m.own ? m.own * 0.9 + loud * 0.1 : loud;
+  const raw = Math.sqrt(sum / piece.length); if (!you && raw > 0.003) guess = Math.max(raw, guess * 0.997);
+  const up = times(), loud = raw * up; if (up > 1) for (let i = 0; i < piece.length; i++) piece[i] *= up;
+  const t = performance.now(), low = Math.min(0.03, floor(m, loud));
+  const own = want === 'talk' ? (m.own || 0) * 0.38 : 0, voice = loud > (want === 'over' ? Math.max(0.012, low * 3, echoes(), you ? GOAL * 0.35 : 0) : want === 'name' ? Math.max(0.005, Math.min(0.014, low) * 2) : Math.max(0.007, low * 2.2, own)); // own: much softer than you is not you
+  if (voice && want === 'talk') { (m.raws ||= []).push(raw); const k = loud > m.own ? 0.1 : 0.02; m.own = m.own ? m.own * (1 - k) + loud * k : loud; } // it hardly goes down: else a video in the background would soon count as you
   if (voice) { m.last = t; m.run = (m.run || 0) + 1; } else m.run = 0;
   if (want === 'talk') {
     app.send('sound', b64(piece));
@@ -269,12 +282,13 @@ function heard(m, piece) {
       if (m.trial && voice && t - m.trial.t > SETTLE) m.trial.n++;
       if (m.trial && t - m.trial.t > PROOF) { if (m.trial.n >= 2) proven(m, t); else { leak = Math.min(1.5, Math.max(leak, m.back || 0)); m.trial = m.bit = null; duck(false); } m.back = 0; } // or it was itself
     }
-    if (m.run >= 2 && !m.bit) m.bit = { from: Math.max(0, m.n - 5), t, looks: 0 };
-    if (m.bit && !cut && m.bit.looks < LOOKS.length && t - m.bit.t > LOOKS[m.bit.looks]) { m.bit.looks++; app.send('bit', { data: b64(joined(since(m, m.bit.from))), from: m.bit.from, last: false }); } // its name comes first: it need not wait for the end of what you say
+    if (m.run >= 2 && !m.bit) m.bit = { from: Math.max(0, m.n - 5), t, looks: 0, top: 0 };
+    if (m.bit) m.bit.top = Math.max(m.bit.top, loud); const soft = () => !!you && m.bit.top < GOAL * 0.35; // much softer than you: then it can only be your name for it, said from far away
+    if (m.bit && !cut && m.bit.looks < LOOKS.length && t - m.bit.t > LOOKS[m.bit.looks]) { m.bit.looks++; app.send('bit', { data: b64(joined(since(m, m.bit.from))), from: m.bit.from, last: false, soft: soft() }); } // its name comes first: it need not wait for the end of what you say
     else if (m.bit && (t - m.last > 450 || t - m.bit.t > (cut ? 1100 : 2600))) {
-      const { from } = m.bit, list = since(m, from), long = t - m.last <= 450; m.bit = null;
-      if (list.length > 5) app.send('bit', { data: b64(joined(list)), from, ...(cut ? { sure: !out || t - m.proved < 2500, began: m.began ?? from } : null) });
-      if (long) m.bit = { from: Math.max(0, m.n - 12), t: t - 1200, looks: 3 }; // still going on: the next bit begins a little earlier, so its name can't fall in between
+      const { from } = m.bit, far = soft(), list = since(m, from), long = t - m.last <= 450; m.bit = null;
+      if (list.length > 5) app.send('bit', { data: b64(joined(list)), from, soft: far, ...(cut ? { sure: !out || t - m.proved < 2500, began: m.began ?? from } : null) });
+      if (long) m.bit = { from: Math.max(0, m.n - 12), t: t - 1200, looks: 3, top: 0 }; // still going on: the next bit begins a little earlier, so its name can't fall in between
     }
   }
 }
@@ -285,14 +299,14 @@ const since = (m, from) => m.past.slice(Math.max(0, m.past.length - (m.n - from)
 // off: closed. name: listening for "hey Blob". talk: everything you say. back: where in the past your words began; short:
 // it only waits a moment, for something more after an answer.
 app.on('ear', ({ to, back, spoke, short }) => {
-  const was = want; want = to;
+  const was = want; want = to; if (was === 'talk' && mic) learn(mic);
   if (to === 'off') { shut(mic); mic = null; return; }
   if (!mic) { openMic().then(() => { if (mic) mic.short = short; }); return; }
   if (to === was) return;
   const t = performance.now(), talking = t - mic.last < 350;
   if (to === 'talk' && back !== undefined) for (const piece of since(mic, back)) app.send('sound', b64(piece));
   patience = QUIET;
-  Object.assign(mic, { own: 0, word: 0, start: t, spoke: spoke ? t : 0, named: back !== undefined && !spoke, run: 0, bit: null, trial: null, proved: -1e6, began: null, back: 0, past: [], n: 0, short });
+  Object.assign(mic, { own: short && !spoke ? GOAL : 0, word: 0, start: t, spoke: spoke ? t : 0, named: back !== undefined && !spoke, run: 0, bit: null, trial: null, proved: -1e6, began: null, back: 0, past: [], n: 0, short });
   if (spoke) mic.last = Math.max(mic.last, t - 700);
   // Do you go on talking after its name? Then it doesn't say "Yeah?".
   const m = mic; if (m.named && talking) setTimeout(() => { if (want === 'talk' && mic === m) app.send('mic', { open: true, talking: !!m.spoke || performance.now() - m.last < 300 }); }, 480); else app.send('mic', { open: true, talking });

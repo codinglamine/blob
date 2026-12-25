@@ -32,6 +32,7 @@ const RULES = {
   who: ['michael', one(...PEOPLE)], // whose voice it has
   french: ['own', one('own', 'windows')], // its voice in French: its own, which is heavy, or the one Windows has
   accounts: [true, yes], // it may look into the accounts you connected to Claude; writing there always asks
+  here: [true, yes], // "near me": it asks Windows where this PC is, only when you want something near you
   files: [true, yes], // it may look up and arrange your files; every change asks first
   calendar: [true, yes], // your calendar goes along with a question about your day
   sounds: [true, yes], // small drops: it listens, it got it, it thinks

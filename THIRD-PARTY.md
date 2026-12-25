@@ -13,6 +13,7 @@ Blob's own code is MIT (`LICENSE`). It stands on this work, and thanks to all of
 | KaTeX, written maths (`src/ui/katex`) | Khan Academy and contributors | MIT, `src/ui/katex/LICENSE` |
 | Inter, the letters (`src/ui/fonts`, `site/fonts`) | Rasmus Andersson | SIL Open Font License 1.1, `OFL.txt` beside it |
 | `tools/win`: icon, version and fuses of the exe | Amadou Ba (PIXEWORK), from Orbe | MIT, `tools/win/LICENSE` |
+| The map and the places on it | OpenStreetMap contributors, loaded when asked. Found with Nominatim and Overpass | [Open Database Licence](https://www.openstreetmap.org/copyright) |
 | Pictures on the whiteboard | Wikimedia Commons, loaded when asked | each has its own, the board links to its page |
 
 Claude and Claude Code are products of Anthropic. Blob is an independent project: not made, endorsed or supported by Anthropic.

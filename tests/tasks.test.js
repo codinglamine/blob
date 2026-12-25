@@ -47,3 +47,12 @@ test('the errand: three things only, no other account, and what Todoist said wor
   how = { other: { ids: ['wrong'] } }; await assert.rejects(e.do_('complete-tasks', { ids: ['a'] }), /Something else/); how = { bad: true }; await assert.rejects(e.do_('add-tasks', {}), /turned it down/);
   how = { tools: [] }; await assert.rejects(e.do_('find-tasks', {}), (x) => x.off === true); how = { quiet: true }; await assert.rejects(e.do_('find-tasks', {}), /too long/); how = {}; assert.deepEqual(await e.do_('find-tasks', {}), { tasks: [1] }); e.end();
 });
+
+test('something that comes back, and a reminder here for a task from your phone', async () => {
+  const j = jobsIn('Ok.\n{{task Water the plants | every monday at 17:00}}\n{{task Run | Every day}}\n{{task Bad | every; drop it}}'); assert.deepEqual(j.map((x) => [x.title, x.every || '']), [['Water the plants', 'every monday at 17:00'], ['Run', 'Every day'], ['Bad', '']]);
+  const w = whenOf('water the plants every monday at 5pm', now); assert.deepEqual([w.title, w.every, w.due], ['water the plants', 'every monday at 5pm', null]); assert.equal(whenOf('every little thing', now).every, undefined);
+  let at = now; const sent = [], t = new Tasks({ now: () => at, errand: { do_: async (name, input) => { sent.push([name, input]); return name === 'add-tasks' ? { tasks: [{ id: 'n' }] } : { tasks: [{ id: 'p', content: 'Call the florist', dueDate: '2026-12-24T15:00:00' }, { id: 'q', content: 'Some time today', dueDate: '2026-12-24' }] }; } } });
+  await t.add(j.slice(0, 1)); assert.deepEqual(sent[0][1].tasks, [{ content: 'Water the plants', dueString: 'every monday at 17:00' }]); assert.equal(sent[1][0], 'find-tasks');
+  assert.equal(t.ringing().length, 0); at = new Date(2026, 11, 24, 15, 0, 5); assert.deepEqual(t.ringing().map((x) => x.title), ['Call the florist']); assert.equal(t.ringing().length, 0); // once
+  const late = new Tasks({ now: () => new Date(2026, 11, 24, 16, 0), errand: { do_: async () => ({ tasks: [{ id: 'p', content: 'Call the florist', dueDate: '2026-12-24T15:00:00' }] }) } }); await late.load(); assert.equal(late.ringing().length, 0); // an hour ago: no use any more
+});

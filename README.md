@@ -29,6 +29,8 @@ He can't click, type or run programs.
 | Menu | rest on him for half a second, or right-click |
 | Talk | Ctrl + Alt + T, or turn on "hey Blob" in Settings |
 | About your screen | "help me with question 3" |
+| Find a place | "find a florist near me", "an Italian restaurant in Lyon" |
+| Your mail | "open my Gmail", with Gmail connected to your Claude |
 | Speak French | just do: he answers in the language you speak |
 | Tidy up | "put the PDFs in my downloads in a School folder" |
 | Move him | drag him, or say "go to the top left" |
@@ -41,6 +43,10 @@ He can't click, type or run programs.
   changed, sent or deleted, you see exactly what and say yes or no. He can't pay. Settings turns this off.
 - Your files: he can find, open, move and rename them in Desktop, Documents, Downloads, Pictures, Music and Videos. Names, sizes and dates
   go to Claude, never what is in a file. You see every file before it moves, and "put it back" undoes it. Settings turns this off.
+- Places: when you ask for one, the kind of place and the town go to [OpenStreetMap](https://www.openstreetmap.org), and the map comes from
+  there. Only when you say "near me", he asks Windows where this PC is. OpenStreetMap gets that spot rounded to about a hundred metres, and
+  the map around it. Claude only hears how far things are. Settings turns this off.
+- Pictures on the whiteboard come from Wikimedia Commons: the few words he looks for go there.
 - Settings and chats are in `%APPDATA%\Blob`. There is no server of mine, and nothing is measured.
 - Once a day he asks GitHub whether there is a newer version. Nothing about you goes along, and Settings turns it off.
 

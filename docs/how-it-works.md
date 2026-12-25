@@ -21,7 +21,12 @@ It cannot click, type or run programs.
 | Whiteboard | it draws when that helps; you can draw on it too, and ask about what you drew |
 | To-dos | "remind me to call Sam on Monday at 5", "what do I have today?", or To-dos in the menu |
 | Your day | "how is my day structured?", "am I free on Friday?" (your calendar and your list) |
+| Daily brief | "read me my daily brief", "show my brief", "what do I have to do today?", or Daily brief in the menu |
 | Timers | "timer for ten minutes" |
+| Tabs in Ridge | "switch to my Notion tab", "next tab", "go back to the last tab", "third tab" |
+| Mail | "open my Gmail", "check my email", "did Sam write to me?", "save the PDF from that mail" |
+| Places | "find a florist near me", "an Italian restaurant in Lyon", "show me where I am" |
+| Reminders | "remind me every Monday at five to water the plants", "tell me an hour before" |
 | Music and volume | "pause the music", "next song", "volume to 30", "turn it down a bit", "mute" |
 | Notes | "take a note: buy ink", "make a note of that formula". They land in the notch's notes |
 | Pictures, PDFs, code | paste, drop on the blob, or the paperclip (4 at most) |
@@ -103,6 +108,30 @@ when it has already begun to think, it takes the question back (`takeBack` in `b
 In Ridge, Blob is the side panel: `src/main/blob.js` in Ridge says whether Ridge is in front, whether its Claude panel is open and
 where its face is, and Blob jumps in there and comes out again (`dive`, `surface` in `main.js`). Private windows stay out of it.
 
+**Going on.** After an answer it listens for fifteen seconds more, twenty-five when it asked you something, and what you say is a reply in
+the same chat (`more` in `main.js`). "Thanks", "stop" or silence ends it. What isn't meant for it, it leaves alone.
+
+**Whose voice is it?** The microphone is opened with `echoCancellation: 'all'`: Windows tells the engine what the PC is playing, and that
+is taken out. The microphone's own volume control is off, because it turns the room up as soon as you are quiet. Instead `float.js`
+remembers how loud you usually are (`you`) and makes everything louder by that one number. So a voice in the background stays soft,
+and what is softer than about a third of you doesn't count, neither as sound (`own`) nor as words (`SOFT` in `listen.py`).
+
+**Your mail, fast.** Looking something up used to take a second Claude that searched, opened mails and wrote it all down. Now it starts
+while you are still talking (`ready` in `reach.js`), and for "check my email" the list that Gmail gives goes straight to the Claude you
+talk to (`newest`). From 17 seconds to 2.
+
+**Places.** Claude asks for them the way it asks for something in your accounts: `{{reach Places | Florist | shop=florist | me}}`.
+`nearby.js` asks OpenStreetMap two things: where is this town, and what is around it. Then `showPlaces` in `main.js` puts the map
+on the whiteboard and gives Claude the same list. "Near me" comes from Windows (`here.ps1`), only when you ask for it. The map gets
+that spot rounded to about a hundred metres, and Claude hears only distances. A phone number that Claude finds on the web is added only
+when that number really stood in what the search gave (`addPhone`).
+
+**A mail is a card.** `paperOf` in `reach.js` turns the call that would send a mail into a card. Whatever you type in it changes that
+same call (`rewrite`), so what goes out is always what you see. "Save as draft" makes another call out of it (`toDraft`).
+
+**Reminders.** A task goes to Todoist, where your phone rings for it. On this PC `dueNow` in `main.js` looks every ten seconds whether
+a task from your list is due, so it also rings for what you put in on your phone.
+
 **Small sounds.** `fx.js` makes them with sums, there is no sound file: two drops up when it listens, one down when it got you, soft
 bubbles while it thinks about something you said out loud, one for done and two low ones for wrong. Off in Settings, Talking.
 
@@ -131,7 +160,9 @@ four make it square-ish. Each wave is a spring. Touch it and the springs ring un
 **Talking.** The blob's page records tenths of a second of sound and sends them to `voice/listen.py`, a small Python
 program that turns them into words with Parakeet, a speech model by Nvidia that knows 25 languages. It writes the whole sentence
 again a few times a second, so the words get better while you talk. It takes about 1 GB of memory, and leaves after twelve minutes
-without talking. Its own voice is Pocket TTS. Both run here: no sound leaves this PC.
+without talking. The model writes down every voice it hears, also a soft one from a video. So `apart` in `listen.py` cuts the words
+into parts at the pauses and measures how loud each one was, and `yours` leaves out what is much softer than you. Somebody as loud as
+you still gets through. Its own voice is Pocket TTS. Both run here: no sound leaves this PC.
 
 **French.** The ears and Claude know French by themselves. `french.js` does the rest: it tells which language a sentence is in by its
 little words ("le", "est", "the", "is"), and it turns a short command into the English one, so "monte le son" becomes "turn it up" and
@@ -162,7 +193,9 @@ when Claude only remembers it.
 send every scrap it heard as a new question.
 
 **Your morning brief** (`brief.js`): Ridge keeps it. Blob asks for it over the private line and sends back what must change. This
-needs a Ridge that knows those lines.
+needs a Ridge that knows those lines. `briefPage` makes a list of it for the panel (`src/ui/brief.js`), and `readOut` the words when it
+reads it to you, without asking Claude. In those words, and in Claude's own, `{{brief at b3}}` stands in front of what is said about
+the third thing: when the voice gets there, that row lights up.
 
 **To-dos.** your Claude account is already connected to Todoist, so there is no key to paste. `errand.js` starts a second, small
 Claude that can do three things only: find, add and tick off. It never hears your question or sees your screen: the app hands
@@ -187,7 +220,9 @@ with a question that is about things to do, and can't reach any account itself.
 | `src/turns.js`, `src/limit.js` | when you are done talking, what is a yes; when your plan is used up |
 | `src/door.js` | the private lines to the notch and Ridge |
 | `src/full.js`, `voice/full.py` | is something in full screen? |
-| `src/where.js`, `src/remote.js`, `src/lines.js` | "go to the top left"; "next song"; what it says by itself |
+| `src/where.js`, `src/remote.js`, `src/tabs.js`, `src/lines.js` | "go to the top left"; "next song"; "next tab"; what it says by itself |
+| `src/mail.js` | is this about your mail? Then the way there begins before you have finished; and your mail as rows for a list |
+| `src/nearby.js`, `src/here.ps1`, `src/ui/map.js` | places: looking them up, where this PC is, and the map on the whiteboard |
 | `src/store.js` | settings and chats on disk |
 | `src/prompt.md`, `src/teach.md`, `src/hints.md` | what Claude is told, in plain English |
 | `src/ui/` | the pages: `float`, `panel`, `say`, `board`, `large`, `menu`, `todo`, `settings`, and the drawing (`liquid`, `blob`, `acts`) |

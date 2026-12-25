@@ -17,7 +17,7 @@ body.still #card { transition: none; }
 body[data-view="chat"] #back, body:not([data-view="chat"]) .only-chat { display: none; }
 
 .view { display: none; flex: 1; min-height: 0; flex-direction: column; }
-body[data-view="chat"] .view[data-view="chat"], body[data-view="past"] .view[data-view="past"], body[data-view="settings"] .view[data-view="settings"], body[data-view="todo"] .view[data-view="todo"], body[data-view="news"] .view[data-view="news"] { display: flex; }
+body[data-view="chat"] .view[data-view="chat"], body[data-view="past"] .view[data-view="past"], body[data-view="settings"] .view[data-view="settings"], body[data-view="todo"] .view[data-view="todo"], body[data-view="news"] .view[data-view="news"], body[data-view="brief"] .view[data-view="brief"], body[data-view="mail"] .view[data-view="mail"] { display: flex; }
 .scroll { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; --a: 0px; --b: 0px; mask: linear-gradient(transparent, #000 var(--a), #000 calc(100% - var(--b)), transparent); }
 .scroll::-webkit-scrollbar { display: none; }
 .scroll.up { --a: 18px; } .scroll.down { --b: 22px; }
@@ -49,6 +49,10 @@ h1 { margin: 4px 0 14px 2px; font: 600 22px/28px 'SF Pro Display', 'SF Pro Text'
 .msg.note { font-size: 12.5px; color: var(--sub); }
 .msg.asks { padding: 12px 14px 12px; border-radius: 20px; corner-shape: var(--curve); background: var(--card); overflow-wrap: anywhere; }
 .msg.asks b { display: block; font-weight: 600; } .msg.asks p { margin: 4px 0 0; color: var(--rest); font-size: 13px; line-height: 19px; font-weight: 450; white-space: pre-line; }
+/* A mail that waits: you can write in it. */
+.msg.letter { padding: 6px 14px 14px; } .letter .to_ { display: flex; align-items: center; min-height: 36px; font-size: 13px; box-shadow: inset 0 -1px var(--rule); } .letter .to_ span { flex: none; width: 58px; color: var(--sub); }
+.letter :is(input, textarea) { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 13px; line-height: 20px; color: inherit; } .letter input { font-weight: 560; text-overflow: ellipsis; } .letter .words_ { display: block; padding-top: 12px; } .letter .words_ span { display: none; } .letter textarea { display: block; resize: none; overflow: hidden; max-height: none; user-select: text; }
+.letter .to_:focus-within span { color: var(--ink); } .letter .no { margin-left: auto; background: none; color: var(--sub); }
 .yn { display: flex; align-items: center; gap: 8px; margin-top: 12px; } .yn button { height: 32px; padding: 0 16px; border-radius: 16px; background: var(--fill); font-weight: 560; transition: opacity 120ms ease, transform 120ms ease-out; } .yn button:hover { opacity: 0.86; } .yn button:active { transform: scale(0.97); }
 .yn .yes { background: var(--ink); color: var(--ground); } .msg.asks .how { display: block; margin-top: 8px; font-size: 12.5px; color: var(--sub); } .yn .how { margin: 0 4px 0 0 !important; }
 
@@ -153,6 +157,26 @@ body.dropping #drophere { opacity: 1; }
 
 /* --- Settings ----------------------------------------------------------------------------------------------- */
 /* What's new. A big version has a bigger title than a repair. */
+/* Your brief: the same rows as the to-dos, with a note under them, and a line for the words at the bottom. */
+.daylist { padding: 0 8px 12px; isolation: isolate; }
+.daylist h2 { margin: 16px 0 4px 12px; font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--sub); } .daylist h2:first-child { margin-top: 0; }
+.daylist .one { margin: 2px 12px 0; font-size: 15px; line-height: 21px; font-weight: 600; text-wrap: pretty; user-select: text; }
+.bit { position: relative; scroll-margin: 44px 0; } .bit .do { padding-right: 14px; } .bit div.do { padding-left: 12px; }
+.bit b { display: block; font-weight: 560; } .bit small { display: block; font-size: 12px; line-height: 17px; font-weight: 450; color: var(--sub); text-wrap: pretty; }
+.bit .do.done span { text-decoration: none; } .bit .do.done b { text-decoration: line-through; } .bit.did b, .bit.coming b { font-weight: 500; }
+.bit .do time { transition: opacity 120ms ease; } .bit .help { position: absolute; top: 4px; right: 5px; height: 28px; border-radius: 14px; padding: 0 12px; background: var(--ground); box-shadow: 0 0 0 0.5px var(--edge); }
+.bit:not(.offers) .help { opacity: 0; transition: opacity 120ms ease, transform 120ms ease; } .bit:not(.offers):is(:hover, :focus-within) .help { opacity: 1; } .bit:not(.offers):is(:hover, :focus-within) time { opacity: 0; }
+.bit.offers .do { padding-right: 78px; } .bit.offers .help { background: var(--fill-hi); box-shadow: none; }
+/* A mail: who, what about, the first words. Not read yet has a dot, as in the to-dos a ring. */
+.bit.mail .do, .bit.advert .do { padding-left: 24px; } .bit .do.unread::after { content: ''; position: absolute; left: 11px; top: 15px; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+.bit em { display: block; font-style: normal; font-weight: 500; } .bit:is(.mail, .advert) :is(b, em, small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .bit:is(.mail, .advert) .do:not(.unread) b { font-weight: 500; } .bit:is(.mail, .advert) .do.unread b { font-weight: 640; } .bit.advert .do small { display: none; }
+.again_ { display: grid; place-items: center; padding: 0 0 20px; margin-top: -12px; }
+.dayfoot { flex: none; padding: 8px; } .dayfoot[hidden] { display: none; }
+.asks_ { display: flex; gap: 8px; } .asks_ .btn { flex: 1; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 7px; } .asks_ .btn:first-child { background: var(--ink); color: var(--ground); } .asks_ .btn:first-child:hover { background: color-mix(in srgb, var(--ink) 88%, var(--ground)); }
+.asks_ svg { width: 16px; height: 16px; }
+.says_ { display: none; align-items: flex-end; gap: 10px; padding: 9px 8px 8px 16px; border-radius: 20px; corner-shape: var(--curve); background: var(--card); } .says_ p { flex: 1; min-width: 0; margin: 0; align-self: center; max-height: 76px; overflow: hidden auto; scrollbar-width: none; font-size: 13.5px; line-height: 19px; font-weight: 520; text-wrap: pretty; user-select: text; } .says_ p:is(.wait, .you) { color: var(--sub); }
+.dayfoot.talks .says_, .dayfoot.trouble .says_ { display: flex; } .dayfoot.talks .asks_ { display: none; } .dayfoot.trouble .round { display: none; } .dayfoot.trouble .says_ { margin-bottom: 8px; background: none; padding: 0 8px; } .dayfoot.trouble p { color: var(--bad); font-size: 12.5px; line-height: 18px; }
+.says_ .round { background: var(--ink); color: var(--ground); } .says_ .halt { fill: currentColor; stroke: none; }
 #news-inner { padding: 0 20px 18px; user-select: text; }
 #news-inner h2 { margin: 2px 0 14px; font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--sub); } #news-inner article + h2 { margin-top: 26px; }
 #news-inner article { margin: 0 0 22px; } #news-inner h3 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 15px; line-height: 20px; font-weight: 640; } #news-inner .small h3 { font-size: 13.5px; }

@@ -10,11 +10,14 @@ const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const ymd = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 // "2026-12-28" is a day, "2026-12-28T17:00:00" a moment here, and with a Z behind it a moment in the world.
 const read = (t) => { const m = /^(\d{4})-(\d\d)-(\d\d)(T[\d:.]+(?:Z|[+-]\d\d:?\d\d)?)?$/.exec(String(t || '')); if (!m) return [null, false]; const d = m[4] ? new Date(t) : new Date(+m[1], m[2] - 1, +m[3]); return Number.isNaN(+d) ? [null, false] : [d, !!m[4]]; };
+const EVERY = /^every\s+(?!\s)[a-z0-9 ,:]{2,60}$/i; // "every monday at 17:00": Todoist works out the days itself
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 // "maths homework tomorrow at 5pm": what, and when. Anything it isn't sure of stays in the words.
 function whenOf(text, now = new Date()) {
   let rest = ` ${dates(text)} `, day = null, time = null;
+  const again = new RegExp(`\\s(every\\s+(?:(?:other|2nd|second)\\s+)?(?:day|morning|evening|weekday|weekend|week|month|year|${DAYS.join('|')})(?:\\s+at\\s+\\d{1,2}(?:[:.]\\d\\d)?\\s*(?:am|pm)?)?)(?=[\\s,.!])`, 'i').exec(rest);
+  if (again) return { title: rest.replace(again[0], ' ').replace(/\s+/g, ' ').trim() || text.trim(), due: null, timed: false, every: again[1].replace(/\s+/g, ' ').replace(/(\d)\.(\d)/, '$1:$2') };
   rest = rest.replace(/\s(?:at\s+)?(\d{1,2})(?:[:.](\d\d))?\s*(am|pm)(?=[\s,.!])|\s(?:at\s+)?(\d{1,2}):(\d\d)(?=[\s,.!])/i, (m, h, min, half, h2, min2) => {
     let a = Number(h ?? h2); const b = Number(min ?? min2 ?? 0); if (half) { if (a < 1 || a > 12) return m; a = (a % 12) + (/pm/i.test(half) ? 12 : 0); } if (a > 23 || b > 59) return m;
     time = [a, b]; return ' ';
@@ -35,7 +38,8 @@ function jobsIn(text) {
     if (m[3]) { out.push({ done: Number(m[3]) }); continue; }
     const w = /^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d))?$/.exec(m[2] || ''), due = w ? new Date(+w[1], w[2] - 1, +w[3], +(w[4] || 0), +(w[5] || 0)) : null;
     if (w && (due.getDate() !== +w[3] || due.getMonth() !== w[2] - 1)) continue;
-    out.push({ title: m[1].replace(/\s+/g, ' ').trim().slice(0, 200), due, timed: !!(w && w[4]) });
+    const every = EVERY.test((m[2] || '').trim()) ? m[2].trim().replace(/\s+/g, ' ') : '';
+    out.push({ title: m[1].replace(/\s+/g, ' ').trim().slice(0, 200), due, timed: !!(w && w[4]), ...(every ? { every } : null) });
   }
   return out.slice(0, 12);
 }
@@ -44,7 +48,7 @@ const FAIRE = /\b(?:taches?|rappel(?:le|s)?(?:-moi)?|todoist|ma liste|n'oublie p
 const taskish = (text) => FAIRE.test(bare(text)) || /\b(?:to-?\s?dos?|tasks?|remind(?:er|ers)?|todoist|due|agenda|list|don[’']?t (?:let me )?forget|tick(?:ed)? (?:it |that |the )?off|(?:have|got|need|left) to do|i (?:have|need) to|on (?:today|tomorrow)|homework|deadline|plan my|my (?:day|week)|add (?:it|that|this|a|an))\b/i.test(text);
 
 class Tasks {
-  constructor({ errand, tell = () => {}, now = () => new Date() }) { Object.assign(this, { errand, tell, now, list: [], loose: [], going: new Map(), at: 0, busy: null, error: '', on: true }); }
+  constructor({ errand, tell = () => {}, now = () => new Date() }) { Object.assign(this, { errand, tell, now, list: [], loose: [], going: new Map(), rang: new Set(), at: 0, busy: null, error: '', on: true }); }
   one(t) { const [due, timed] = read(t.dueDate); return { id: String(t.id), title: String(t.content || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').slice(0, 300), due, timed }; }
   put(all) { this.list = all.filter((t) => t.due).sort((a, b) => a.due - b.due); this.loose = all.filter((t) => !t.due).slice(0, 30); }
   get old() { return Date.now() - this.at > FRESH; }
@@ -56,8 +60,8 @@ class Tasks {
     this.tell(); return this.busy;
   }
   async add(jobs) {
-    const list = [].concat(jobs), r = await this.errand.do_('add-tasks', { tasks: list.map(({ title, due, timed }) => ({ content: title, ...(due ? { dueString: ymd(due) + (timed ? ` ${two(due.getHours())}:${two(due.getMinutes())}` : '') } : null) })) }), made = Array.isArray(r.tasks) ? r.tasks : [];
-    this.on = true; if (made.length !== list.length || made.some((t) => !t.id)) { this.at = 0; return this.load(true); }
+    const list = [].concat(jobs), r = await this.errand.do_('add-tasks', { tasks: list.map(({ title, due, timed, every }) => ({ content: title, ...(every ? { dueString: every } : due ? { dueString: ymd(due) + (timed ? ` ${two(due.getHours())}:${two(due.getMinutes())}` : '') } : null) })) }), made = Array.isArray(r.tasks) ? r.tasks : [];
+    this.on = true; if (made.length !== list.length || made.some((t) => !t.id) || list.some((j) => j.every)) { this.at = 0; return this.load(true); }
     this.put([...this.list, ...made.map((t, i) => ({ id: String(t.id), title: list[i].title, due: list[i].due || null, timed: !!list[i].timed })), ...this.loose]); this.tell();
   }
   // Ticked: it waits a moment, so that a slip can be taken back, and only then tells Todoist.
@@ -72,6 +76,11 @@ class Tasks {
     try { const r = await this.errand.do_('complete-tasks', { ids }), not = (Array.isArray(r.failures) ? r.failures : []).map((f) => String((f && (f.item || f.id)) || f)); this.list = this.list.filter((x) => !ids.includes(x.id) || not.includes(x.id)); this.loose = this.loose.filter((x) => !ids.includes(x.id) || not.includes(x.id)); this.error = not.length ? `${names}: not ticked off in Todoist. Try again.` : ''; }
     catch (e) { this.error = `${names}: not ticked off. ${e.message}`; }
     for (const id of ids) this.going.delete(id); this.tell();
+  }
+  // What is due right now, each one once: also what you put in Todoist on your phone. Ten minutes ago is still worth saying, after that it isn't.
+  ringing() {
+    const now = +this.now(), out = this.list.filter((t) => t.timed && +t.due <= now && now - t.due < 600000 && !this.rang.has(t.id + +t.due) && !this.going.has(t.id));
+    for (const t of out) this.rang.add(t.id + +t.due); return out;
   }
   flush() { return this.send(...this.going.keys()); } // the app closes: nothing you ticked gets lost
   get today() { const end = +midnight(this.now()) + DAY; return this.list.filter((t) => +t.due < end && !this.going.has(t.id)); }

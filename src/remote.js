@@ -56,4 +56,4 @@ function remotesIn(text) {
 }
 // Why it didn't work, in its own words. null: the notch isn't there.
 const sorry = (what, r, known = true) => (!r ? (known ? 'The notch isn’t running, and it does that for me.' : 'That’s something I can’t do on this PC.') : r.error === 'nothing' ? 'Nothing is open that can play.' : what.do === 'note' ? 'That note could not be saved.' : what.do === 'music' ? 'The music didn’t listen.' : 'The volume didn’t change.');
-module.exports = { remote, remotesIn, sorry };
+module.exports = { remote, remotesIn, sorry, BEFORE, AFTER };

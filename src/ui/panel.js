@@ -6,22 +6,22 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let state = null, drawn = 0, shownChat = '', files = [], placeholder = '';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = d; return s; };
-const CROSS = '<path d="M18 6 6 18M6 6l12 12"/>', BOARD = '<rect x="3" y="4" width="18" height="13" rx="2.500"/><path d="M7 13c2-5 3.500-5 5-2s3 1.500 5-2M9 21l1.500-4M15 21l-1.500-4"/>', BELL = '<path d="M6 9.500a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4s2-1.500 2-6.500"/><path d="M10 19.500a2.200 2.200 0 0 0 4 0"/>', SCREEN = '<rect x="3" y="4.500" width="18" height="12.500" rx="3"/><path d="M9 20.500h6"/>';
+const CROSS = '<path d="M18 6 6 18M6 6l12 12"/>', BOARD = '<rect x="3" y="4" width="18" height="13" rx="2.500"/><path d="M7 13c2-5 3.500-5 5-2s3 1.500 5-2M9 21l1.500-4M15 21l-1.500-4"/>', LETTER = '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.500 8 6 8-6"/>', BELL = '<path d="M6 9.500a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4s2-1.500 2-6.500"/><path d="M10 19.500a2.200 2.200 0 0 0 4 0"/>', SCREEN = '<rect x="3" y="4.500" width="18" height="12.500" rx="3"/><path d="M9 20.500h6"/>';
 const STEPS = { think: 'Thinking', look: 'Looking at your screen', web: 'Searching the web', write: 'Writing', into: 'Looking in your account' };
-const drawSettings = settingsPage($('settings-inner'), app.send), drawTodo = todoPage($('todo-inner'), app.send), drawNews = newsPage($('news-inner'), app.send);
+const drawSettings = settingsPage($('settings-inner'), app.send), drawTodo = todoPage($('todo-inner'), app.send), drawNews = newsPage($('news-inner'), app.send), brief = briefList($('brief-inner'), $('brief-foot'), app.send), mail = briefList($('mail-inner'), $('mail-foot'), app.send, 'mail');
 
 // --- Its height: as tall as what is in it, up to what fits on the screen ------------------------------
 let tall = 0;
 function fit() {
   if (!state) return;
   const view = body.dataset.view, inner = document.querySelector(`.view[data-view="${view}"] .inner`);
-  const want = Math.min(state.max, Math.ceil($('head').offsetHeight + inner.offsetHeight + (view === 'chat' ? $('composer').offsetHeight + 8 : 0)));
+  const want = Math.min(state.max, Math.ceil($('head').offsetHeight + inner.offsetHeight + (view === 'chat' ? $('composer').offsetHeight + 8 : view === 'brief' || view === 'mail' ? $(view + '-foot').offsetHeight : 0)));
   if (want === tall) return edges();
   tall = want; card.style.transitionDuration = state.busy && state.draft ? '110ms' : ''; card.style.height = want + 'px'; // while words come in it keeps up with them
   app.send('tall', want);
   edges();
 }
-new ResizeObserver(fit).observe($('composer'));
+new ResizeObserver(fit).observe($('composer')); new ResizeObserver(fit).observe($('brief-foot')); new ResizeObserver(fit).observe($('mail-foot'));
 for (const i of document.querySelectorAll('.inner')) new ResizeObserver(() => { fit(); if (follow) toEnd(); }).observe(i);
 
 // It follows an answer down until your question is at the top, and stops there: a long answer is read from its beginning.
@@ -73,16 +73,24 @@ function grown(box, text) {
     end = start;
   }
 }
+// A mail it wrote for you. As long as it waits, you can write in it; what stands here is what goes out.
+function letter(m, open) {
+  const out = [], tell = () => app.send('mail-edit', { id: m.id, to: to.value, subject: about.value, body: words.value }), field = (name, value, one = true) => { const l = el('label', 'to_'), i = el(one ? 'input' : 'textarea'); l.append(el('span', '', name), i); i.value = value; i.readOnly = !open; i.spellcheck = false; i.setAttribute('aria-label', name); i.oninput = () => { if (!one) tall_(); tell(); }; i.onkeydown = (e) => e.stopPropagation(); out.push(l); return i; };
+  const to = field('To', m.mail.to), cc = m.mail.cc || m.mail.bcc ? field('Cc', [m.mail.cc, m.mail.bcc && `${m.mail.bcc} (bcc)`].filter(Boolean).join(', ')) : null, about = field('Subject', m.mail.subject), words = field('Message', m.mail.body, false); if (cc) cc.readOnly = true;
+  if (m.mail.kind === 'reply' && !m.mail.subject) about.closest('label').remove(), out.splice(out.indexOf(about.closest('label')), 1);
+  words.closest('label').className = 'words_'; const tall_ = () => { words.style.height = '0px'; words.style.height = words.scrollHeight + 'px'; fit(); }; requestAnimationFrame(tall_); return out;
+}
 function message(m) {
   if (m.role === 'bell') { const b = el('div', 'msg bell'); b.append(icon(BELL), el('span', '', m.text)); return b; }
   if (m.role === 'error' || m.role === 'note') return el('div', 'msg ' + m.role, m.text);
   if (m.role === 'ask') { // something in one of your accounts: what it will be, and a yes or a no
-    const b = el('div', 'msg asks'), open = !m.how && state.pending === m.id; b.dataset.ask = m.id; b.dataset.key = `${m.how || ''}${state.pending === m.id}`; b.append(el('b', '', m.text)); if (m.detail) b.append(el('p', '', m.detail));
-    if (open) { const r = el('div', 'yn'), yes = el('button', 'yes', m.word === 'send' ? 'Send' : m.word === 'delete' ? 'Delete' : 'Do it'), no = el('button', 'no', 'Don’t'); yes.type = no.type = 'button'; yes.onclick = () => app.send('agree', { id: m.id, yes: true }); no.onclick = () => app.send('agree', { id: m.id, yes: false }); r.append(yes, no); b.append(r); }
-    else { const s = el('span', 'how', m.how === 'done' ? (m.word === 'send' ? 'Sent' : 'Done') : m.how === 'busy' ? 'Doing it' : m.how === 'bad' ? 'Didn’t work' : 'Not done'); if (m.link) { const l = el('button', 'to', 'Open'); l.type = 'button'; l.onclick = () => app.send('link', m.link); const r = el('div', 'yn'); r.append(s, l); b.append(r); } else b.append(s); }
+    const b = el('div', 'msg asks'), open = !m.how && state.pending === m.id; b.dataset.ask = m.id; b.dataset.key = `${m.how || ''}${state.pending === m.id}`; if (m.mail) { b.classList.add('letter'); b.append(...letter(m, open)); } else { b.append(el('b', '', m.text)); if (m.detail) b.append(el('p', '', m.detail)); }
+    if (open && m.mail) { const r = el('div', 'yn'), press = (cls, text, more) => { const x = el('button', cls, text); x.type = 'button'; x.onclick = () => app.send('agree', { id: m.id, ...more }); r.append(x); }; if (m.mail.kind !== 'draft') press('yes', 'Send', { yes: true }); press(m.mail.kind === 'draft' ? 'yes' : 'keep', 'Save as draft', { yes: true, draft: true }); press('no', 'Don’t', { yes: false }); b.append(r); }
+    else if (open) { const r = el('div', 'yn'), yes = el('button', 'yes', m.word === 'send' ? 'Send' : m.word === 'delete' ? 'Delete' : 'Do it'), no = el('button', 'no', 'Don’t'); yes.type = no.type = 'button'; yes.onclick = () => app.send('agree', { id: m.id, yes: true }); no.onclick = () => app.send('agree', { id: m.id, yes: false }); r.append(yes, no); b.append(r); }
+    else { const s = el('span', 'how', m.how === 'done' ? (m.word === 'send' ? 'Sent' : m.mail ? 'Saved in your drafts' : 'Done') : m.how === 'busy' ? 'Doing it' : m.how === 'bad' ? 'Didn’t work' : 'Not done'); if (m.link) { const l = el('button', 'to', 'Open'); l.type = 'button'; l.onclick = () => app.send('link', m.link); const r = el('div', 'yn'); r.append(s, l); b.append(r); } else b.append(s); }
     return b;
   }
-  if (m.role === 'claude') { const b = el('div', 'msg claude'); b.append(markdown(m.text)); if (m.board) { const c = el('button', 'onboard'); c.type = 'button'; c.append(icon(BOARD), el('span', '', 'Show the whiteboard')); c.onclick = () => app.send('board', m.board); b.append(c); } return b; }
+  if (m.role === 'claude') { const b = el('div', 'msg claude'); b.append(markdown(m.text)); if (m.board) { const c = el('button', 'onboard'); c.type = 'button'; c.append(icon(BOARD), el('span', '', 'Show the whiteboard')); c.onclick = () => app.send('board', m.board); b.append(c); } if (m.mail) { const c = el('button', 'onboard'); c.type = 'button'; c.append(icon(LETTER), el('span', '', 'Show the list')); c.onclick = () => app.send('view', 'mail'); b.append(c); } return b; }
   const b = el('div', 'msg user');
   if (m.thumb) { const i = el('img', 'shot'); i.src = m.thumb; i.alt = 'Your screen, as it was sent'; b.append(i); }
   b.append(el('div', 'bubble', m.text));
@@ -155,7 +163,7 @@ function drawPast() {
   box.replaceChildren(...rows, clear);
 }
 
-slidePill($('past-inner'), '.hot', 200); slidePill($('todo-inner'), '.hot', 200);
+slidePill($('past-inner'), '.hot', 200); slidePill($('todo-inner'), '.hot', 200); slidePill($('brief-inner'), '.hot', 220); slidePill($('mail-inner'), '.hot', 220);
 
 app.on('state', (s) => {
   const was = state; state = s;
@@ -167,10 +175,12 @@ app.on('state', (s) => {
   document.documentElement.style.setProperty('--ox', s.origin.x + 'px'); document.documentElement.style.setProperty('--oy', s.origin.y);
   const moved = body.dataset.view !== s.view;
   body.dataset.view = s.view;
-  if (s.view !== 'chat') setTitle({ past: 'Earlier chats', todo: 'To-dos', news: 'What’s new' }[s.view] || 'Settings');
+  if (s.view !== 'chat') setTitle({ past: 'Earlier chats', todo: 'To-dos', brief: 'Your brief', mail: 'Your mail', news: 'What’s new' }[s.view] || 'Settings');
   if (s.view === 'settings') drawSettings(s.settings, s);
   if (s.view === 'past') { $('past-inner').classList.toggle('still', !moved); drawPast(); }
   if (s.view === 'todo') drawTodo(s.tasks, moved);
+  if (s.view === 'brief') { brief.draw(s.brief); if (moved) $('brief-inner').parentNode.scrollTop = 0; }
+  if (s.view === 'mail') { mail.draw(s.mail); if (moved) $('mail-inner').parentNode.scrollTop = 0; }
   if (s.view === 'news') { drawNews(s.news, s.friends); if (moved) $('news-inner').parentNode.scrollTop = 0; }
   if (s.view === 'chat') drawChat();
   hearing(s.voice);
@@ -181,6 +191,7 @@ app.on('state', (s) => {
 });
 // Only the words that came in: cheaper than the whole state, twenty times a second.
 app.on('draft', (d) => { if (!state) return; Object.assign(state, d); if (state.view === 'chat') { drawChat(); fit(); if (follow) toEnd(); } });
+app.on('brief', (b) => { if (state && (state.view === 'brief' || state.view === 'mail')) { (state.view === 'mail' ? mail : brief).now(b); fit(); } }); // only the words under it, and which one is lit
 app.on('enter', (o) => {
   body.classList.remove('out', 'in'); void body.offsetWidth;
   body.classList.add('in', 'still'); fit(); void body.offsetWidth; body.classList.remove('still');

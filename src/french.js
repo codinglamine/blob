@@ -52,6 +52,15 @@ function place(t) {
   if (has(/\b(?:ici|moi|souris|curseur|pointeur)\b/) || (/^(?:viens|venir)$/.test(verb) && words.every((w) => w === 'la'))) return 'come here';
   return '';
 }
+// "Va sur mon onglet Notion", "onglet suivant", "passe sur YouTube".
+const TAB_GO = "(?:va|vas|aller|passe|passer|bascule|basculer|retourne|reviens|change|emmene-moi|mets-toi)\\s+(?:a|au|sur|dans|pour|vers)\\s+", MY = "(?:(?:l'|le\\s+|la\\s+|mon\\s+|ma\\s+|un\\s+)\\s*)?";
+const TABS = [
+  [is(`(?:${TAB_GO})?${MY}onglet\\s+(?:suivant|d'apres)`), () => 'next tab'], [is(`(?:${TAB_GO})?${MY}onglet\\s+precedent`), () => 'previous tab'],
+  [is(`(?:${TAB_GO})?${MY}(?:onglet\\s+d'avant|(?:dernier|autre)\\s+onglet)|(?:change|changer)\\s+(?:d'|l'|mon\\s+)onglet`), () => 'switch tabs'],
+  [is(`(?:${TAB_GO}|(?:ouvre|montre|affiche)(?:-moi)?\\s+)${MY}onglet\\s+(?:(?:de|du|sur|avec|d')\\s*)?(\\S.*)`), (m) => `switch to my ${m[1]} tab`],
+  [is(`(?:va|passe|bascule|retourne|reviens)\\s+sur\\s+(\\S+(?:\\s\\S+)?)`), (m) => (m[1].split(' ').some((w) => WHERE.has(w) || THING.test(w)) ? '' : `switch to ${m[1]}`)],
+];
+const tabs = (t) => { for (const [how, en] of TABS) { const m = how.exec(t); if (m) return en(m); } return ''; };
 const NOTE = /^(?:(?:prends|prendre|fais|faire|écris|écrire|ajoute|ajouter)(?:-moi)?\s+une\s+(?:petite\s+|nouvelle\s+)?note|note(?:-moi)?\s*(?=:))\s*(?::|,|que\s|qui\s+dit\s+(?:que\s+)?|disant\s+(?:que\s+)?)?\s*(\S[\s\S]*)$/iu, INTO = /^(?:ajoute|ajouter|mets|mettre|écris|écrire)\s+(\S[\s\S]*?)\s+(?:à|dans|sur)\s+mes\s+notes[\s.!]*$/iu;
 const POINTS = /^(?:ca|cela|ceci|cette|ces|ce|la (?:reponse|formule|solution|derniere)|le (?:resultat|dernier|resume)|l'(?:explication|equation)|de|du|sur|pour|avec)\b/; // "une note de ça": what to write isn't in these words
 const BOARD = /^(ouvre|ouvrir|montre|affiche|ferme|fermer|cache|efface|effacer|vide|nettoie)(?:-moi)?\s+(?:(?:le|ton|mon|un)\s+)?tableau(?:\s+blanc)?$/;
@@ -66,7 +75,7 @@ function command(said) {
   for (const [en, how] of MUSIC) if (how.test(t)) return en;
   for (const [how, en] of VOLUME) { const m = how.exec(t); if (m) return en(m); }
   const b = BOARD.exec(t); if (b) return `${/^(?:ferm|cache)/.test(b[1]) ? 'close' : /^(?:effac|vide|nettoie)/.test(b[1]) ? 'clear' : 'open'} the board`;
-  return LIST.test(t) ? 'open my tasks' : place(t);
+  return LIST.test(t) ? 'open my tasks' : tabs(t) || place(t);
 }
 
 // "maths demain à 17h30": only the day and the hour, so that whenOf in tasks.js finds them. The words stay as they are.
@@ -83,7 +92,9 @@ const SAYS = {
   do: ['Read it first. Say “do it”, and I will.', 'Lis d’abord. Dis « fais-le », et je le fais.'],
   offer: ['Shall I do this? Say yes, and it’s done.', 'Je le fais ? Dis oui, et c’est fait.'],
   sayit: ['Say “IT”, and it’s done.', 'Dis « IT », et c’est fait.'],
-  sent: ['Sent.', 'C’est envoyé.'], deleted: ['Gone.', 'C’est supprimé.'], done: ['Done.', 'C’est fait.'], noted: ['It’s in your notes.', 'C’est dans tes notes.'],
+  sent: ['Sent.', 'C’est envoyé.'], deleted: ['Gone.', 'C’est supprimé.'], done: ['Done.', 'C’est fait.'], nobrief: ['I can’t get to your brief. It lives in Ridge: is it open?', 'Je n’arrive pas à lire ton brief. Il est dans Ridge : est-ce qu’il est ouvert ?'], noted: ['It’s in your notes.', 'C’est dans tes notes.'],
+  saved: ['It’s in your Downloads.', 'C’est dans tes téléchargements.'],
+  notab: ['I can’t find that tab.', 'Je ne trouve pas cet onglet.'], noridge: ['Ridge isn’t open.', 'Ridge n’est pas ouvert.'],
   there: ['', 'Me voilà.'], already: ['', 'J’y suis déjà.'], screen: ['I only see one screen.', 'Je ne vois qu’un seul écran.'],
 };
 const WORDS = { send: ['send it', 'envoie'], delete: ['delete it', 'supprime'], do: ['do it', 'fais-le'] };
