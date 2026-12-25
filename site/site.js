@@ -97,7 +97,7 @@
     bed.style.fontSize = Math.min(((vw - edge * 2) / row) * 100, vh * (vw < 860 ? 0.26 : 0.46)).toFixed(2) + 'px';
   }
   function wakeUp(on) {
-    day = on; end.classList.toggle('day', on); end.style.setProperty('--paint', on ? '#ffd45e' : '#000000'); document.documentElement.style.background = on ? '#ffd45e' : ''; says(on ? 'morning.' : 'night.'); bed.setAttribute('aria-label', on ? 'Good morning.' : 'Good night.'); $('.wake').textContent = on ? 'Let him sleep' : 'Wake him up';
+    day = on; end.classList.toggle('day', on); wake(); end.style.setProperty('--paint', on ? '#ffd45e' : '#000000'); document.documentElement.style.background = on ? '#ffd45e' : ''; says(on ? 'morning.' : 'night.'); bed.setAttribute('aria-label', on ? 'Good morning.' : 'Good night.'); $('.wake').textContent = on ? 'Let him sleep' : 'Wake him up';
     fitBed(); him.on = null; him.vy -= vh * 1.7; him.loose = true; quiet = performance.now(); wake(); if (on) setTimeout(() => { if (day) { acts.do('stretch'); face.joy(1.4); } }, 620);
   }
   says('night.');
@@ -149,12 +149,14 @@
     const d = stop.d; if (him.on === stop) return; him.on = stop;
     const sleeps = 'sleep' in d && !day; wearing(sleeps || !('sleep' in d) ? d.wear || mine : mine); face.sleep(sleeps); host.classList.toggle('play', 'play' in d);
   }
+  const menu = $('.bar'); let under = null, tint = '';
   let raf = 0, last = 0, speed = 0, quiet = performance.now(), idle = 0;
   function frame(now) {
     const dt = Math.min(0.04, last ? (now - last) / 1000 : 1 / 60); last = now;
     const y = scrollY, moved = y - top; top = y; speed = mix(speed, moved / dt, 0.35); if (Math.abs(moved) > 0.5) quiet = now;
     let busy = Math.abs(speed) > 4;
     for (const s of scenes) { const p = (top - s.top) / s.room, seen = top + vh > s.top - 160 && top < s.top + s.el.offsetHeight; if (seen && (p !== s.p || s.name === 'apart')) SHOW[s.name](p); s.p = p; s.seen = seen; }
+    const over = scenes.findLast((s) => s.top <= top + 28) || scenes[0], c = over.el.style.getPropertyValue('--paint'); if (over !== under || c !== tint) { under = over; tint = c; menu.style.setProperty('--on', c); menu.classList.toggle('light', c !== '#000000'); menu.classList.toggle('first', over === scenes[0]); } // the menu takes the colour of what is under it
     for (const r of rims) if (r.s.seen && r.s.top + 160 > top) busy = pourRim(r, dt, speed) || busy;
     const g = goal(); arrives(g.stop);
     if (him.fall < 1) { // the very first thing: he falls into his own name
