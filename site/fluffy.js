@@ -12,11 +12,12 @@ const Fluffy = (() => {
   const CAM = `uniform mat4 cam;`;
   const hairV = `#version 300 es
     precision highp float; layout(location=0) in vec2 q; layout(location=1) in vec4 seed; layout(location=2) in vec4 more; ${CAM} ${TURN} ${SKIN}
-    uniform float time, thick, len; uniform vec3 wind, hand; uniform float press; out vec3 vT; out vec3 vN; out float vH; out vec2 vR; out vec3 vP; out float vE;
+    uniform float time, thick, len; uniform vec3 wind, hand; uniform float press; uniform vec3 eye; out vec3 vT; out vec3 vN; out float vH; out vec2 vR; out vec3 vP; out float vE;
     float face(vec3 d) { // short round the eyes and the mouth, so that you see them
       vec2 e = vec2((abs(d.x) - 0.215) / 0.2, (d.y - 0.12) / 0.27), m = vec2(d.x / 0.21, (d.y + 0.2) / 0.1); float f = d.z > 0.0 ? max(1.0 - smoothstep(0.72, 1.35, length(e)), 1.0 - smoothstep(0.6, 1.5, length(m))) : 0.0; return f; }
     void main() {
       vec3 d = seed.xyz; float t = q.y, off = face(d); vec3 root = body(d), n = normalize(d * vec3(0.95, 1.0, 1.05));
+      if (dot(rot(n), normalize(eye - put(root))) < -0.42) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } // on his back, where nobody sees it
       vec3 a = normalize(cross(abs(n.y) > 0.94 ? vec3(1, 0, 0) : vec3(0, 1, 0), n)), b = cross(n, a); float l = len * (0.62 + 0.62 * more.x) * mix(1.0, 0.24, off); float swirl = 2.2 * sin(d.x * 2.1 + 1.3) * cos(d.y * 1.9 + d.z * 1.4) + more.y * 1.5;
       vec3 lay = a * cos(swirl) + b * sin(swirl); lay = normalize(lay * 0.55 + vec3(0.0, -0.45, 0.0) + n * 0.02); vec3 dir = normalize(n + lay * (0.42 + 0.35 * more.z) + (vec3(more.y, more.z - 0.5, more.w - 0.5)) * 0.24);
       vec3 w = rot(root); vec3 nw = rot(n), dw = rot(dir), sway = wind * (0.55 + 0.5 * more.x) + 0.035 * vec3(sin(time * 0.9 + w.y * 3.0 + w.x * 2.0), cos(time * 0.7 + w.x * 2.4) * 0.6, sin(time * 0.8 + w.y * 2.0));
@@ -70,7 +71,7 @@ const Fluffy = (() => {
     program(vs, fs) { const g = this.g, p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, vs], [g.FRAGMENT_SHADER, fs]]) { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); g.attachShader(p, x); } g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p)); const u = {}, n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const { name } = g.getActiveUniform(p, i); u[name] = g.getUniformLocation(p, name); } return { p, u }; }
     mesh({ pos, nor }) { const g = this.g, v = g.createVertexArray(); g.bindVertexArray(v); [pos, nor].forEach((d, i) => { g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array(d), g.STATIC_DRAW); g.enableVertexAttribArray(i); g.vertexAttribPointer(i, 3, g.FLOAT, false, 0, 0); }); g.bindVertexArray(null); return { v, n: pos.length / 3 }; }
     build() {
-      const g = this.g, S = 6, strip = []; for (let i = 0; i < S; i++) strip.push(-1, i / S, 1, i / S); strip.push(0, 1); this.verts = strip.length / 2; let s = 12345; const rnd = () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 | 0) >>> 0) / 4294967296;
+      const g = this.g, S = 5, strip = []; for (let i = 0; i < S; i++) strip.push(-1, i / S, 1, i / S); strip.push(0, 1); this.verts = strip.length / 2; let s = 12345; const rnd = () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 | 0) >>> 0) / 4294967296;
       const d = new Float32Array(this.hairs * 8), golden = Math.PI * (3 - Math.sqrt(5)); for (let i = 0; i < this.hairs; i++) { const y = 1 - (2 * (i + 0.5)) / this.hairs, r = Math.sqrt(1 - y * y), a = i * golden + rnd() * 0.02; const p = norm([Math.cos(a) * r + (rnd() - 0.5) * 0.012, y + (rnd() - 0.5) * 0.012, Math.sin(a) * r + (rnd() - 0.5) * 0.012]); d.set([...p, 0, rnd(), rnd() * 2 - 1, rnd(), rnd()], i * 8); }
       for (let i = this.hairs - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); for (let k = 0; k < 8; k++) { const t = d[i * 8 + k]; d[i * 8 + k] = d[j * 8 + k]; d[j * 8 + k] = t; } } // mixed, so that fewer of them is thinner everywhere
       this.hair = g.createVertexArray(); g.bindVertexArray(this.hair); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array(strip), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, d, g.STATIC_DRAW); for (const i of [1, 2]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, 4, g.FLOAT, false, 32, (i - 1) * 16); g.vertexAttribDivisor(i, 1); }
@@ -99,6 +100,7 @@ const Fluffy = (() => {
     sleep(on) { this.asleep = on; if (on) this.aim = [0.1, -0.5]; else this.poke(); this.start(); }
     hop(k = 1) { this.go_[1] += 4.6 * k; this.vsq += 1.5 * k; this.start(); }
     glad(ms = 1200) { this.gladTo = performance.now() + ms; this.start(); }
+    yawn() { this.yawns = performance.now() + 1300; this.start(); }
     say(level) { this.talk = level; this.start(); } // his voice, 0 to 1
     stroke(cx, cy, on) { this.hand2 = on ? this.under(cx, cy) : null; this.start(); }
     pull(dx, dy) { this.spin[1] += dx * 0.02; this.spin[0] += dy * 0.012; this.free = performance.now() + 2600; this.start(); } // you turn him; after a while he looks at you again
@@ -115,7 +117,7 @@ const Fluffy = (() => {
         [this.sq, this.vsq] = spring(this.sq, this.vsq, 1 + idle * (this.asleep ? 0.022 * Math.sin(this.time * 1.25) : 0.008 * Math.sin(this.time * 1.7)), 190, 9.5, h);
         for (let i = 0; i < 3; i++) { const push = [-(this.spin[1] * 0.36 + this.go_[0] * 0.5), -(this.go_[1] * 0.42 + this.vsq * 0.32) + this.spin[0] * 0.24, 0][i] - (this.go_[i] - w0[i]) * 0.1; [this.wind[i], this.vwind[i]] = spring(this.wind[i], this.vwind[i], Math.max(-1.5, Math.min(1.5, push)), 130, 10, h); } }
       const slow = (v, to, k) => v + (to - v) * (1 - Math.exp(-dt * k)); if (this.hand2) this.hand = this.hand.map((v, i) => slow(v, this.hand2[i], 26)); this.press = slow(this.press, this.hand2 ? 1 : 0, this.hand2 ? 14 : 5); this.eyes = [slow(this.eyes[0], A[0], 13), slow(this.eyes[1], A[1], 13)];
-      const c = this.closing ? (now - this.closing) / 190 : 2; this.shut = this.asleep ? slow(this.shut, 1, 5) : c < 1 ? Math.sin(c * Math.PI) : slow(this.shut, 0, 14); this.smile = slow(this.smile, glad || this.hand2 ? 1 : 0.25, 12); this.mouth = slow(this.mouth, this.talk || (glad ? 0.55 : 0), 20); if (Math.abs((this.lipsWas || [9])[0] - this.smile) + Math.abs((this.lipsWas || [9, 9])[1] - this.mouth) > 0.02) { this.lipsWas = [this.smile, this.mouth]; this.lips(); }
+      const c = this.closing ? (now - this.closing) / 190 : 2; this.shut = this.asleep ? slow(this.shut, 1, 5) : now < this.yawns ? slow(this.shut, 0.86, 9) : c < 1 ? Math.sin(c * Math.PI) : slow(this.shut, 0, 14); this.smile = slow(this.smile, glad || this.hand2 ? 1 : 0.25, 12); this.mouth = slow(this.mouth, now < this.yawns ? 1 : this.talk || (glad ? 0.55 : 0), now < this.yawns ? 7 : 20); if (Math.abs((this.lipsWas || [9])[0] - this.smile) + Math.abs((this.lipsWas || [9, 9])[1] - this.mouth) > 0.02) { this.lipsWas = [this.smile, this.mouth]; this.lips(); }
       for (const [k, i] of Object.entries(this.items)) { i.t = Math.max(0, Math.min(1, i.t + (i.on ? dt : -dt) * 4.5)); if (!i.on && i.t === 0) delete this.items[k]; }
       this.paint(); this.took = (this.took || 16) * 0.95 + dt * 1000 * 0.05; this.count = (this.count || 0) + 1; if (this.count === 90 && this.took > 26 && !this.fixed) { this.few = 0.55; this.scale = 1; this.dirty = true; } // a slow graphics card: fewer and thicker hairs
       if (this.seen && !document.hidden && !(this.still && this.count > 4)) this.raf = requestAnimationFrame((t) => this.frame(t));

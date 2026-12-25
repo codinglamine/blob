@@ -3,18 +3,19 @@
 .news h1 { padding: clamp(48px, 10vh, 110px) var(--edge) 0; text-align: center; } .news .under { margin: 18px auto clamp(64px, 12vh, 130px); padding: 0 var(--edge); text-align: center; font-size: 20px; color: var(--soft); }
 .list { display: grid; grid-template-columns: minmax(188px, 1fr) minmax(0, 700px) minmax(0, 0.55fr); padding: 0 var(--edge); }
 .rail { position: relative; } #he { position: sticky; top: calc(46vh - 70px); width: 140px; height: 140px; margin: 0 auto; }
-.day { margin: 0 0 30px; color: #6d6d75; font-weight: 500; }
+.day { margin: 0 0 30px; color: var(--soft); font-weight: 500; }
 .all article { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 24px; padding-bottom: clamp(52px, 8vh, 84px); scroll-margin-top: 34vh; }
-.all h2 { font-size: clamp(28px, 2.9vw, 44px); line-height: 1.06; letter-spacing: -0.034em; font-weight: 700; text-wrap: balance; } .all .small h2 { font-size: clamp(21px, 1.7vw, 26px); line-height: 1.15; letter-spacing: -0.024em; font-weight: 650; }
+.all h2 { font-family: var(--title); font-size: clamp(28px, 2.9vw, 44px); line-height: 1.06; letter-spacing: -0.014em; font-weight: 700; text-wrap: balance; } .all .small h2 { font-size: clamp(21px, 1.7vw, 26px); line-height: 1.15; letter-spacing: 0; font-weight: 650; }
 .all .small { padding-bottom: clamp(40px, 6vh, 62px); }
-.all .v { align-self: start; padding: 0.35em 0; color: #6d6d75; font-weight: 500; font-variant-numeric: tabular-nums; text-decoration: none; } .all .small .v { padding: 0.1em 0; } .all .v:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-.all ul { grid-column: 1 / -1; max-width: 58ch; margin: 16px 0 0; padding: 0; list-style: none; font-size: clamp(16px, 1.25vw, 18px); color: #3f3f46; } .all .small ul { margin-top: 10px; }
+.all .v { align-self: start; padding: 0.35em 0; color: var(--soft); font-weight: 500; font-variant-numeric: tabular-nums; text-decoration: none; } .all .small .v { padding: 0.1em 0; } .all .v:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.all ul { grid-column: 1 / -1; max-width: 58ch; margin: 16px 0 0; padding: 0; list-style: none; font-size: clamp(16px, 1.25vw, 18px); color: color-mix(in srgb, var(--ink) 78%, var(--page)); } .all .small ul { margin-top: 10px; }
 .all li + li { margin-top: 10px; } .all li { text-wrap: pretty; }
-.foot { max-width: 58ch; color: #6d6d75; font-size: 15px; }
-.low { display: flex; flex-wrap: wrap; gap: 8px 26px; padding: clamp(60px, 12vh, 130px) var(--edge) 34px; font-size: 15px; font-weight: 600; } .low a { color: inherit; padding: 8px 0; text-decoration: none; } .low a:hover { text-decoration: underline; text-underline-offset: 4px; } .low span { margin-left: auto; padding: 8px 0; font-weight: 400; color: #6d6d75; }
+.all figure { grid-column: 1 / -1; height: clamp(300px, 34vw, 420px); margin-top: 26px; padding: 36px 24px 0; border-radius: var(--r-panel); corner-shape: var(--curve); background: var(--g); overflow: hidden; } .all figure img { width: min(320px, 100%); margin: 0 auto; border-radius: 22px; corner-shape: var(--curve); box-shadow: 0 10px 30px -12px rgba(16, 32, 72, .28); }
+.foot { max-width: 58ch; color: var(--soft); font-size: 15px; }
+.low { display: flex; flex-wrap: wrap; gap: 8px 26px; padding: clamp(60px, 12vh, 130px) var(--edge) 34px; font-size: 15px; font-weight: 600; } .low a { color: inherit; padding: 8px 0; text-decoration: none; } .low a:hover { text-decoration: underline; text-underline-offset: 4px; } .low span { margin-left: auto; padding: 8px 0; font-weight: 400; color: var(--soft); }
 @media (max-width: 860px) {
   .list { grid-template-columns: minmax(0, 1fr); } .rail { position: static; } #he { position: fixed; z-index: 5; right: 14px; top: auto; bottom: 18px; width: 84px; height: 84px; pointer-events: none; }
-  .news::after { content: ''; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: 128px; pointer-events: none; background: linear-gradient(transparent, #fff 62%); } /* the floor he stands on: the words fade before they reach him */
+  .news::after { content: ''; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: 128px; pointer-events: none; background: linear-gradient(transparent, var(--page) 62%); } /* the floor he stands on: the words fade before they reach him */
   .all article { gap: 0 14px; } .all li { padding-right: 4px; } .low span { margin-left: 0; } .low { padding-bottom: 136px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

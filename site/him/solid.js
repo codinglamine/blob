@@ -22,15 +22,17 @@ function pulled(outer, holes, h, from = 0) {
   for (const [loop, way] of [[outer, 1], ...holes.map((x) => [x, -1])]) { const q = area2(loop) * way < 0 ? loop.slice().reverse() : loop; q.forEach((a, i) => { const b = q[(i + 1) % q.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < 1e-9) return; const n = [dy / l, -dx / l, 0]; add([...a, from], [...b, from], [...b, top], n); add([...a, from], [...b, top], [...a, top], n); }); }
   return { pos, nor };
 }
-// An outline turned round the z axis, as on a potter's wheel. soft: the profile is a curve, so it is shaded as one.
-function turnedOn(line, soft = false, closed = false) {
+// An outline turned round the z axis, as on a potter's wheel. soft: the profile is a curve, so it is shaded as one. half: only the back of it, with a
+// flat face to the front, as if it were cut open.
+function turnedOn(line, soft = false, closed = false, half = false) {
   let q = line.slice(); if (closed) q = area2(q) < 0 ? q.reverse() : q; else { if (q[0][0] > 1e-9) q.unshift([0, q[0][1]]); if (q[q.length - 1][0] > 1e-9) q.push([0, q[q.length - 1][1]]); if (area2(q) < 0) q.reverse(); }
   const pos = [], nor = [], n = q.length, ends = closed ? n : n - 1, norm = (i) => { const a = q[i], b = q[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; };
   const mix = (a, b) => { const x = a[0] + b[0], z = a[1] + b[1], l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
   for (let i = 0; i < ends; i++) {
     const a = q[i], b = q[(i + 1) % n], f = norm(i); if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-9) continue; const na = soft && (closed || i > 0) ? mix(f, norm((i + n - 1) % n)) : f, nb = soft && (closed || i < ends - 1) ? mix(f, norm((i + 1) % n)) : f;
-    for (let k = 0; k < AROUND; k++) { const u = (k / AROUND) * 2 * Math.PI, v = ((k + 1) / AROUND) * 2 * Math.PI, P = ([r, z], t) => [r * Math.cos(t), r * Math.sin(t), z], N = ([r, z], t) => [r * Math.cos(t), r * Math.sin(t), z]; if (a[0] > 1e-9) { pos.push(...P(a, u), ...P(a, v), ...P(b, v)); nor.push(...N(na, u), ...N(na, v), ...N(nb, v)); } if (b[0] > 1e-9) { pos.push(...P(a, u), ...P(b, v), ...P(b, u)); nor.push(...N(na, u), ...N(nb, v), ...N(nb, u)); } }
+    for (let k = 0; k < (half ? AROUND / 2 : AROUND); k++) { const u = (k / AROUND) * 2 * Math.PI, v = ((k + 1) / AROUND) * 2 * Math.PI, P = ([r, z], t) => [r * Math.cos(t), r * Math.sin(t), z], N = ([r, z], t) => [r * Math.cos(t), r * Math.sin(t), z]; if (a[0] > 1e-9) { pos.push(...P(a, u), ...P(a, v), ...P(b, v)); nor.push(...N(na, u), ...N(na, v), ...N(nb, v)); } if (b[0] > 1e-9) { pos.push(...P(a, u), ...P(b, v), ...P(b, u)); nor.push(...N(na, u), ...N(nb, v), ...N(nb, u)); } }
   }
+  if (half) for (const [a, b, c] of flat(q)) for (const [k, t] of [[1, [a, b, c]], [-1, [c, b, a]]]) for (const [r, z] of t) { pos.push(k * r, 0, z); nor.push(0, -1, 0); }
   return { pos, nor };
 }
 const circle = (x, y, r, n = 32) => Array.from({ length: n }, (_, i) => [x + r * Math.cos((i / n) * 2 * Math.PI), y + r * Math.sin((i / n) * 2 * Math.PI)]), oblong = (w, d) => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
@@ -39,19 +41,19 @@ const circle = (x, y, r, n = 32) => Array.from({ length: n }, (_, i) => [x + r *
 const NUM = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
 function solidOf(text) {
   const words = String(text).trim().toLowerCase().split(/\s+/), kind = words.shift(), parts = { own: [] }; let into = 'own'; const holes = [];
-  for (const w of words) { if (w === 'at' || w === 'turn') { into = w; parts[w] = []; } else if (w === 'hole') { into = 'hole'; holes.push([]); } else (into === 'hole' ? holes[holes.length - 1] : parts[into]).push(w); }
+  let half = false; for (const w of words) { if (w === 'half') half = true; else if (w === 'at' || w === 'turn') { into = w; parts[w] = []; } else if (w === 'hole') { into = 'hole'; holes.push([]); } else (into === 'hole' ? holes[holes.length - 1] : parts[into]).push(w); }
   const nums = (list, n, all) => { const v = (list || []).slice(0, n).map((w) => (NUM.test(w) ? Number(w) : NaN)); if (v.length < (all ?? n) || v.some((x) => !Number.isFinite(x) || Math.abs(x) > 5000)) throw new Error('not a number'); return v; }, size = (n) => { const v = nums(parts.own, n); if (v.some((x) => x <= 0)) throw new Error('no size'); return v; };
   const points = (list) => list.map((w) => { const v = w.split(',').map(Number); if (v.length !== 2 || v.some((x) => !Number.isFinite(x) || Math.abs(x) > 5000)) throw new Error('not a place'); return v; }); let s;
   if (kind === 'box' || kind === 'plate') { const [w, d, h] = size(3), cut = holes.map((x) => { const [a, b, r] = nums(x, 3); if (!(r > 0) || Math.abs(a) + r >= w / 2 || Math.abs(b) + r >= d / 2) throw new Error('a hole outside the shape'); return circle(a, b, r); }); s = pulled(oblong(w, d), cut, h, -h / 2); }
-  else if (kind === 'cylinder') { const [r, h] = size(2); s = holes.length ? pulled(circle(0, 0, r, AROUND), holes.map((x) => circle(...nums(x, 3))), h, -h / 2) : turnedOn([[0, -h / 2], [r, -h / 2], [r, h / 2], [0, h / 2]]); }
-  else if (kind === 'tube') { const [R, r, h] = size(3); if (r >= R) throw new Error('no wall'); s = turnedOn([[r, -h / 2], [R, -h / 2], [R, h / 2], [r, h / 2]], false, true); }
-  else if (kind === 'cone') { const v = nums(parts.own, 3, 2), [a, b, h] = v.length === 3 ? v : [v[0], 0, v[1]]; if (!(a >= 0 && b >= 0 && a + b > 0 && h > 0)) throw new Error('no size'); s = turnedOn([[0, -h / 2], ...(a ? [[a, -h / 2]] : []), ...(b ? [[b, h / 2]] : []), [0, h / 2]]); }
-  else if (kind === 'ball') { const [r] = size(1); s = turnedOn(Array.from({ length: 25 }, (_, i) => { const t = -Math.PI / 2 + (i / 24) * Math.PI; return [i % 24 ? r * Math.cos(t) : 0, r * Math.sin(t)]; }), true); }
-  else if (kind === 'ring') { const [R, r] = size(2); if (r >= R) throw new Error('no hole'); s = turnedOn(circle(R, 0, r, 24), true, true); }
+  else if (kind === 'cylinder') { const [r, h] = size(2); s = holes.length ? pulled(circle(0, 0, r, AROUND), holes.map((x) => circle(...nums(x, 3))), h, -h / 2) : turnedOn([[0, -h / 2], [r, -h / 2], [r, h / 2], [0, h / 2]], false, false, half); }
+  else if (kind === 'tube') { const [R, r, h] = size(3); if (r >= R) throw new Error('no wall'); s = turnedOn([[r, -h / 2], [R, -h / 2], [R, h / 2], [r, h / 2]], false, true, half); }
+  else if (kind === 'cone') { const v = nums(parts.own, 3, 2), [a, b, h] = v.length === 3 ? v : [v[0], 0, v[1]]; if (!(a >= 0 && b >= 0 && a + b > 0 && h > 0)) throw new Error('no size'); s = turnedOn([[0, -h / 2], ...(a ? [[a, -h / 2]] : []), ...(b ? [[b, h / 2]] : []), [0, h / 2]], false, false, half); }
+  else if (kind === 'ball') { const [r] = size(1); s = turnedOn(Array.from({ length: 25 }, (_, i) => { const t = -Math.PI / 2 + (i / 24) * Math.PI; return [i % 24 ? r * Math.cos(t) : 0, r * Math.sin(t)]; }), true, false, half); }
+  else if (kind === 'ring') { const [R, r] = size(2); if (r >= R) throw new Error('no hole'); s = turnedOn(circle(R, 0, r, 24), true, true, half); }
   else if (kind === 'shape') { const [h] = nums(parts.own, 1), rest = parts.own.slice(1).join(' ').split('/').map((t) => points(t.trim().split(/\s+/).filter(Boolean))); if (!(h > 0) || rest[0].length < 3) throw new Error('no shape'); s = pulled(rest[0], rest.slice(1).filter((x) => x.length > 2), h); }
-  else if (kind === 'turned') { const line = points(parts.own); if (line.length < 2 || line.some(([r]) => r < 0)) throw new Error('no shape'); s = turnedOn(line); }
+  else if (kind === 'turned') { const line = points(parts.own); if (line.length < 2 || line.some(([r]) => r < 0)) throw new Error('no shape'); s = turnedOn(line, false, false, half); }
   else throw new Error('no such solid');
-  if (s.pos.length > 9 * 60000) throw new Error('too much'); return placed(s, parts.at ? nums(parts.at, 3) : [0, 0, 0], parts.turn ? nums(parts.turn, 3) : [0, 0, 0]);
+  if (s.pos.length > 9 * 60000) throw new Error('too much'); const open = half && /^(cylinder|tube|cone|ball|ring|turned)$/.test(kind) ? { open: true } : {}; return Object.assign(open, placed(s, parts.at ? nums(parts.at, 3) : [0, 0, 0], parts.turn ? [...nums(parts.turn, 3, 1), 0, 0].slice(0, 3) : [0, 0, 0])); // "turn 90" is "turn 90 0 0"
 }
 function placed({ pos, nor }, [x, y, z], [a, b, c]) {
   const [sa, ca, sb, cb, sc, cc] = [Math.sin(rad(a)), Math.cos(rad(a)), Math.sin(rad(b)), Math.cos(rad(b)), Math.sin(rad(c)), Math.cos(rad(c))], go = (l, X, Y, Z) => { const out = new Float32Array(l.length); for (let i = 0; i < l.length; i += 3) { let [p, q, r] = [l[i], l[i + 1], l[i + 2]]; [q, r] = [q * ca - r * sa, q * sa + r * ca]; [p, r] = [p * cb + r * sb, -p * sb + r * cb]; [p, q] = [p * cc - q * sc, p * sc + q * cc]; out[i] = p + X; out[i + 1] = q + Y; out[i + 2] = r + Z; } return out; };

@@ -20,5 +20,6 @@
   addEventListener('pointermove', (e) => { hand = { x: e.clientX, y: e.clientY }; later(); }, { passive: true });
   face.el.style.pointerEvents = 'auto'; face.el.addEventListener('click', () => { face.hop(1); acts.some(); });
   setInterval(() => { if (!document.hidden) face.blink(); }, 3700);
+  const bar = document.querySelector('.bar'), up = () => bar.classList.toggle('up', scrollY > 24); addEventListener('scroll', up, { passive: true }); up();
   read();
 })();
