@@ -1,4 +1,4 @@
-<p align="center"><img src="site/og.png" alt="The word Blob in big letters. The o is a round blue drop with two eyes and a small smile. Below it: Living on your screen."></p>
+<p align="center"><img src="site/og.png" alt="Blob, a round blue ball of fur with two dark eyes and a small smile, on furry blue hills. Beside him: Blob lives on your screen."></p>
 
 # Blob
 

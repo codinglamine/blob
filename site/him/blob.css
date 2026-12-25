@@ -1,0 +1,34 @@
+/* The character (blob.js). --c is its colour; the lighter top and the deeper edge are mixed from it, so every colour gets its own. */
+@property --c { syntax: '<color>'; inherits: true; initial-value: #62a4ff; }
+.blob { display: block; flex: none; overflow: visible; transition: --c 360ms ease; }
+.bl-hi { stop-color: oklch(from var(--c) calc(l + 0.06) calc(c - 0.015) h); }
+.bl-mid { stop-color: var(--c); }
+.bl-deep { fill: oklch(from var(--c) calc(l - 0.13) calc(c + 0.02) calc(h + 4)); }
+.bl-more { fill: var(--c); }
+.bl-shadow { transform-box: view-box; transform-origin: 24px 29px; }
+.bl-mouth { fill: #0c0c0e; stroke: #0c0c0e; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+.blob.joy .blob g { transform-box: view-box; }
+.bl-eyes { fill: #0c0c0e; transform-box: fill-box !important; transform-origin: center; transition: transform 160ms ease-out; }
+.bl-face { transition: transform 90ms ease-out; }
+.musing .bl-face { transition: transform 320ms ease; }
+.bl-joy { display: none; fill: none; stroke: #0c0c0e; stroke-width: 3; stroke-linecap: round; }
+.sf, .bl-tache { fill: #0c0c0e; } .sl { fill: oklch(from var(--c) calc(l - 0.42) calc(c - 0.02) h); } /* the glass has a little of its own colour */
+.bl-shades { transform-box: view-box; transform-origin: 24px 22px; transition: transform 200ms ease-out; } .blob.joy .bl-shades { transform: translateY(-1.2px) rotate(-3deg); }
+.blob.dark :is(.bl-eyes, .sf, .bl-tache, .bl-mouth) { fill: #ffffff; } .blob.dark .sl { fill: #0c0c0e; }
+.blob.dark .bl-mouth { stroke: #ffffff; } .blob.dark .blob.dark .bl-joy { stroke: #ffffff; }
+/* What it wears: black, in two tones, with a thin light edge so that it also shows on a black screen. */
+.bl-wear { fill: none; } .bl-on-body, .bl-on-face { transform-box: view-box; } .bl-wear, .bl-wear g { transform-box: view-box; transform-origin: 24px 12px; }
+.w1 { fill: #2b2b30; stroke: rgba(255, 255, 255, 0.2); stroke-width: 0.5; } .w2 { fill: #000000; } .w3 { fill: #3a3a41; }
+.wl { fill: none; stroke: #141417; stroke-width: 1.7; stroke-linecap: round; } .wb { stroke: #35353b; stroke-width: 2.8; stroke-linecap: round; }
+.arm { transform-origin: 3px 25px !important; transform: rotate(104deg); transition: transform 280ms cubic-bezier(0.34, 1.4, 0.64, 1); } .arm .wb { stroke-width: 2; } .speaks .arm { transform: none; }
+.wc1 { fill: #ffffff; } .wc2 { fill: oklch(from var(--c) calc(l - 0.24) calc(c + 0.02) calc(h + 6)); }
+.blob.dark .wl { stroke: #ffffff; } .blob.dark :is(.w1, .w3) { fill: #48484f; } .blob.dark .wb { stroke: #48484f; }
+.bl-stars { display: none; fill: #0c0c0e; } .blob.dark .bl-stars { fill: #ffffff; } .blob.stars :is(.bl-eyes, .bl-joy) { display: none !important; } .blob.stars .bl-stars { display: inline; }
+/* What flies about in its little acts (acts.js). */
+.bl-acts path { transform-box: view-box; transform-origin: 0 0; } .a-body { fill: var(--c); } .a-heart { fill: #ff5d8f; } .a-star { fill: #ffd45e; } .a-ink { fill: #0c0c0e; } .a-snow { stroke: #ffffff; stroke-width: 1.3; stroke-linecap: round; filter: drop-shadow(0 0 0.7px rgba(0, 0, 0, 0.55)); }
+.a-line { fill: none; stroke: oklch(from var(--c) calc(l - 0.1) calc(c + 0.02) h); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .a-bubble { fill: color-mix(in srgb, var(--c) 16%, transparent); stroke: oklch(from var(--c) calc(l + 0.08) c h); stroke-width: 0.9; }
+.blob.joy .bl-eyes { display: none; }
+.blob.joy .bl-joy { display: inline; }
+.blob:is(.asleep, .squint) .bl-eyes { transform: scaleY(.14); }
+.blob.hearing .bl-eyes { transform: scale(1.14); }
+@media (prefers-reduced-motion: reduce) { .blob, .bl-eyes, .bl-face, 

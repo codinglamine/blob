@@ -3,196 +3,121 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blob, living on your screen</title>
-<meta name="claude:search" content="The website of Blob, a small blue liquid character that lives on a Windows screen and thinks with Claude. As you scroll he falls out of his own name and travels through nine scenes: a laptop that opens, a chat, a whiteboard, stairs, an exploded 3D view, a letter and a wardrobe where you dress and drag him. On the last page he sleeps as the dot on an i until you wake him.">
-<meta name="description" content="A drop of liquid that lives on your Windows screen. Ask him, call him, or point at a line and he goes there. He thinks with Claude.">
+<title>Blob, a helper who lives on your screen</title>
+<meta name="claude:search" content="The website of Blob, a small blue character that lives on a Windows screen and thinks with Claude. A fluffy 3D Blob you can stroke and dress sits among little floating windows. Below: a page he draws on that you can scroll, 3D models you can turn, a mail you approve, an exercise with hints, and furry hills where he sleeps.">
+<meta name="description" content="Blob lives on your Windows screen. Ask him out loud or type, and he answers beside what you’re doing. For Windows, with your own Claude account.">
 <meta name="author" content="Ahmadou Lamine Diagne">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#ffffff">
 <meta property="og:title" content="Blob">
-<meta property="og:description" content="Living on your screen.">
+<meta property="og:description" content="A helper who lives on your screen.">
 <meta property="og:image" content="https://blob-lamine.vercel.app/og.png">
 <meta property="og:url" content="https://blob-lamine.vercel.app/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../src/ui/blob.css">
 <link rel="stylesheet" href="site.css">
 </head>
 <body id="top">
-<a class="skip" href="#hints">Skip the animation</a>
-<header class="bar"><a class="name" href="#top" aria-label="Blob, the first page"><svg role="img" aria-label="Blob" viewBox="14 81.700 592.400 224" fill="currentColor"><path d="M14.1 300V81.7H104.9Q129.2 81.7 145.9 88.8Q162.6 95.8 171.2 108.3Q179.7 120.7 179.7 137.1Q179.7 149.7 174.7 159.6Q169.6 169.5 160.5 176.1Q151.5 182.7 139.2 185.4V185.7Q152.8 186.6 163.7 193.3Q174.6 200 181 211.4Q187.4 222.8 187.4 238.3Q187.4 256.3 178.6 270.3Q169.8 284.2 152.8 292.1Q135.8 300 111.5 300ZM65.5 259.6H102.8Q117.2 259.6 125.4 252.9Q133.6 246.2 133.6 234.5Q133.6 226.5 129.9 220.8Q126.3 215 119.5 211.9Q112.6 208.7 103.1 208.7H65.5ZM65.5 170.4H99.9Q108.4 170.4 114.5 167.4Q120.6 164.5 123.9 159.1Q127.1 153.7 127.1 146.2Q127.1 135.2 119.8 128.7Q112.5 122.2 99.9 122.2H65.5Z"/><path d="M251.9 81.7V300H201.6V81.7Z"/><path d="M539.5 303.4Q529.2 303.4 520.7 300.4Q512.1 297.4 505.5 291.3Q498.9 285.2 494.9 276.1H494.7V300H444.8V81.7H495.2V166.1H495.5Q500.5 157.9 507 152.6Q513.4 147.2 521.7 144.6Q530 141.9 539.9 141.9Q559.5 141.9 574.5 152.1Q589.4 162.3 597.9 180.5Q606.3 198.6 606.3 222.4Q606.3 246.8 598 265.1Q589.7 283.3 574.8 293.3Q559.8 303.4 539.5 303.4ZM525.3 263.1Q534.6 263.1 541.4 258.2Q548.1 253.3 551.7 244.2Q555.3 235.1 555.3 222.4Q555.3 209.8 551.7 200.8Q548.1 191.7 541.4 186.9Q534.6 182.1 525.3 182.1Q515.9 182.1 508.6 187.1Q501.4 192 497.3 201Q493.2 210.1 493.2 222.4Q493.2 234.8 497.3 243.9Q501.4 253 508.6 258Q515.9 263.1 525.3 263.1Z"/><g transform="translate(250 124.300) scale(4.100)"><mask id="o"><path fill="#fff" d="M43.46 24C43.5 25.69 43.36 27.42 43.01 29.09C42.66 30.77 42.13 32.47 41.37 34.03C40.6 35.58 39.61 37.13 38.42 38.42C37.24 39.71 35.78 40.9 34.25 41.75C32.72 42.61 30.95 43.23 29.24 43.55C27.53 43.88 25.7 43.88 24 43.69C22.3 43.5 20.62 43.01 19.06 42.42C17.51 41.83 16.05 41.03 14.67 40.16C13.29 39.29 12 38.3 10.8 37.2C9.6 36.1 8.44 34.9 7.46 33.55C6.48 32.2 5.55 30.7 4.92 29.11C4.28 27.52 3.79 25.74 3.66 24C3.52 22.26 3.65 20.37 4.09 18.66C4.52 16.96 5.3 15.23 6.26 13.76C7.21 12.28 8.48 10.93 9.8 9.8C11.12 8.68 12.66 7.75 14.19 7.01C15.73 6.27 17.37 5.72 19 5.35C20.64 4.97 22.33 4.76 24 4.74C25.67 4.73 27.39 4.89 29.02 5.28C30.65 5.66 32.3 6.26 33.77 7.07C35.25 7.88 36.67 8.95 37.86 10.14C39.05 11.33 40.1 12.76 40.92 14.23C41.74 15.7 42.35 17.34 42.78 18.97C43.2 20.6 43.42 22.31 43.46 24Z"/><ellipse fill="#000" cx="18" cy="21.6" rx="2.9" ry="4.8"/><ellipse fill="#000" cx="30" cy="21.6" rx="2.9" ry="4.8"/><path d="M20.4 30.2q3.6 3.700 7.200 0" fill="none" stroke="#000" stroke-width="2.200" stroke-linecap="round"/></mask><path mask="url(#o)" d="M43.46 24C43.5 25.69 43.36 27.42 43.01 29.09C42.66 30.77 42.13 32.47 41.37 34.03C40.6 35.58 39.61 37.13 38.42 38.42C37.24 39.71 35.78 40.9 34.25 41.75C32.72 42.61 30.95 43.23 29.24 43.55C27.53 43.88 25.7 43.88 24 43.69C22.3 43.5 20.62 43.01 19.06 42.42C17.51 41.83 16.05 41.03 14.67 40.16C13.29 39.29 12 38.3 10.8 37.2C9.6 36.1 8.44 34.9 7.46 33.55C6.48 32.2 5.55 30.7 4.92 29.11C4.28 27.52 3.79 25.74 3.66 24C3.52 22.26 3.65 20.37 4.09 18.66C4.52 16.96 5.3 15.23 6.26 13.76C7.21 12.28 8.48 10.93 9.8 9.8C11.12 8.68 12.66 7.75 14.19 7.01C15.73 6.27 17.37 5.72 19 5.35C20.64 4.97 22.33 4.76 24 4.74C25.67 4.73 27.39 4.89 29.02 5.28C30.65 5.66 32.3 6.26 33.77 7.07C35.25 7.88 36.67 8.95 37.86 10.14C39.05 11.33 40.1 12.76 40.92 14.23C41.74 15.7 42.35 17.34 42.78 18.97C43.2 20.6 43.42 22.31 43.46 24Z"/></g></svg></a>
-  <nav aria-label="Menu"><a href="whats-new.html">What’s new</a><a class="code" href="https://github.com/codinglamine/blob" target="_blank" rel="noopener">GitHub</a><a class="down" href="https://github.com/codinglamine/blob/releases/latest/download/Blob-windows.zip">Download</a></nav></header>
-<div id="him" aria-hidden="true"></div>
-
+<a class="skip" href="#point">Skip to what he does</a>
+<header class="bar">
+  <a class="name" href="#top" aria-label="Blob, the first page"><svg role="img" aria-label="Blob" viewBox="14 81.700 592.400 224" fill="currentColor"><path d="M14.1 300V81.7H104.9Q129.2 81.7 145.9 88.8Q162.6 95.8 171.2 108.3Q179.7 120.7 179.7 137.1Q179.7 149.7 174.7 159.6Q169.6 169.5 160.5 176.1Q151.5 182.7 139.2 185.4V185.7Q152.8 186.6 163.7 193.3Q174.6 200 181 211.4Q187.4 222.8 187.4 238.3Q187.4 256.3 178.6 270.3Q169.8 284.2 152.8 292.1Q135.8 300 111.5 300ZM65.5 259.6H102.8Q117.2 259.6 125.4 252.9Q133.6 246.2 133.6 234.5Q133.6 226.5 129.9 220.8Q126.3 215 119.5 211.9Q112.6 208.7 103.1 208.7H65.5ZM65.5 170.4H99.9Q108.4 170.4 114.5 167.4Q120.6 164.5 123.9 159.1Q127.1 153.7 127.1 146.2Q127.1 135.2 119.8 128.7Q112.5 122.2 99.9 122.2H65.5Z"/><path d="M251.9 81.7V300H201.6V81.7Z"/><path d="M539.5 303.4Q529.2 303.4 520.7 300.4Q512.1 297.4 505.5 291.3Q498.9 285.2 494.9 276.1H494.7V300H444.8V81.7H495.2V166.1H495.5Q500.5 157.9 507 152.6Q513.4 147.2 521.7 144.6Q530 141.9 539.9 141.9Q559.5 141.9 574.5 152.1Q589.4 162.3 597.9 180.5Q606.3 198.6 606.3 222.4Q606.3 246.8 598 265.1Q589.7 283.3 574.8 293.3Q559.8 303.4 539.5 303.4ZM525.3 263.1Q534.6 263.1 541.4 258.2Q548.1 253.3 551.7 244.2Q555.3 235.1 555.3 222.4Q555.3 209.8 551.7 200.8Q548.1 191.7 541.4 186.9Q534.6 182.1 525.3 182.1Q515.9 182.1 508.6 187.1Q501.4 192 497.3 201Q493.2 210.1 493.2 222.4Q493.2 234.8 497.3 243.9Q501.4 253 508.6 258Q515.9 263.1 525.3 263.1Z"/><g transform="translate(250 124.300) scale(4.100)"><mask id="o"><path fill="#fff" d="M43.46 24C43.5 25.69 43.36 27.42 43.01 29.09C42.66 30.77 42.13 32.47 41.37 34.03C40.6 35.58 39.61 37.13 38.42 38.42C37.24 39.71 35.78 40.9 34.25 41.75C32.72 42.61 30.95 43.23 29.24 43.55C27.53 43.88 25.7 43.88 24 43.69C22.3 43.5 20.62 43.01 19.06 42.42C17.51 41.83 16.05 41.03 14.67 40.16C13.29 39.29 12 38.3 10.8 37.2C9.6 36.1 8.44 34.9 7.46 33.55C6.48 32.2 5.55 30.7 4.92 29.11C4.28 27.52 3.79 25.74 3.66 24C3.52 22.26 3.65 20.37 4.09 18.66C4.52 16.96 5.3 15.23 6.26 13.76C7.21 12.28 8.48 10.93 9.8 9.8C11.12 8.68 12.66 7.75 14.19 7.01C15.73 6.27 17.37 5.72 19 5.35C20.64 4.97 22.33 4.76 24 4.74C25.67 4.73 27.39 4.89 29.02 5.28C30.65 5.66 32.3 6.26 33.77 7.07C35.25 7.88 36.67 8.95 37.86 10.14C39.05 11.33 40.1 12.76 40.92 14.23C41.74 15.7 42.35 17.34 42.78 18.97C43.2 20.6 43.42 22.31 43.46 24Z"/><ellipse fill="#000" cx="18" cy="21.6" rx="2.9" ry="4.8"/><ellipse fill="#000" cx="30" cy="21.6" rx="2.9" ry="4.8"/><path d="M20.4 30.2q3.6 3.700 7.200 0" fill="none" stroke="#000" stroke-width="2.200" stroke-linecap="round"/></mask><path mask="url(#o)" d="M43.46 24C43.5 25.69 43.36 27.42 43.01 29.09C42.66 30.77 42.13 32.47 41.37 34.03C40.6 35.58 39.61 37.13 38.42 38.42C37.24 39.71 35.78 40.9 34.25 41.75C32.72 42.61 30.95 43.23 29.24 43.55C27.53 43.88 25.7 43.88 24 43.69C22.3 43.5 20.62 43.01 19.06 42.42C17.51 41.83 16.05 41.03 14.67 40.16C13.29 39.29 12 38.3 10.8 37.2C9.6 36.1 8.44 34.9 7.46 33.55C6.48 32.2 5.55 30.7 4.92 29.11C4.28 27.52 3.79 25.74 3.66 24C3.52 22.26 3.65 20.37 4.09 18.66C4.52 16.96 5.3 15.23 6.26 13.76C7.21 12.28 8.48 10.93 9.8 9.8C11.12 8.68 12.66 7.75 14.19 7.01C15.73 6.27 17.37 5.72 19 5.35C20.64 4.97 22.33 4.76 24 4.74C25.67 4.73 27.39 4.89 29.02 5.28C30.65 5.66 32.3 6.26 33.77 7.07C35.25 7.88 36.67 8.95 37.86 10.14C39.05 11.33 40.1 12.76 40.92 14.23C41.74 15.7 42.35 17.34 42.78 18.97C43.2 20.6 43.42 22.31 43.46 24Z"/></g></svg></a>
+  <nav aria-label="Menu"><a class="wide" href="#point">What he does</a><a class="wide" href="#dress">Dress him</a><a href="whats-new.html">What’s new</a></nav>
+  <a class="pill small" href="https://github.com/codinglamine/blob/releases/latest/download/Blob-windows.zip">Download</a>
+</header>
 <main>
-  <!-- 1. The word. The o is him. -->
-  <section class="s hero" style="--long:210" data-paint="#000000">
-    <div class="pin">
-      <h1 class="word" aria-label="Blob">
-        <svg viewBox="14 81.7 592.4 222" aria-hidden="true">
-          <path class="B" d="M14.1 300V81.7H104.9Q129.2 81.7 145.9 88.8Q162.6 95.8 171.2 108.3Q179.7 120.7 179.7 137.1Q179.7 149.7 174.7 159.6Q169.6 169.5 160.5 176.1Q151.5 182.7 139.2 185.4V185.7Q152.8 186.6 163.7 193.3Q174.6 200 181 211.4Q187.4 222.8 187.4 238.3Q187.4 256.3 178.6 270.3Q169.8 284.2 152.8 292.1Q135.8 300 111.5 300ZM65.5 259.6H102.8Q117.2 259.6 125.4 252.9Q133.6 246.2 133.6 234.5Q133.6 226.5 129.9 220.8Q126.3 215 119.5 211.9Q112.6 208.7 103.1 208.7H65.5ZM65.5 170.4H99.9Q108.4 170.4 114.5 167.4Q120.6 164.5 123.9 159.1Q127.1 153.7 127.1 146.2Q127.1 135.2 119.8 128.7Q112.5 122.2 99.9 122.2H65.5Z"/>
-          <path class="l" d="M251.9 81.7V300H201.6V81.7Z"/>
-          <path class="b" d="M539.5 303.4Q529.2 303.4 520.7 300.4Q512.1 297.4 505.5 291.3Q498.9 285.2 494.9 276.1H494.7V300H444.8V81.7H495.2V166.1H495.5Q500.5 157.9 507 152.6Q513.4 147.2 521.7 144.6Q530 141.9 539.9 141.9Q559.5 141.9 574.5 152.1Q589.4 162.3 597.9 180.5Q606.3 198.6 606.3 222.4Q606.3 246.8 598 265.1Q589.7 283.3 574.8 293.3Q559.8 303.4 539.5 303.4ZM525.3 263.1Q534.6 263.1 541.4 258.2Q548.1 253.3 551.7 244.2Q555.3 235.1 555.3 222.4Q555.3 209.8 551.7 200.8Q548.1 191.7 541.4 186.9Q534.6 182.1 525.3 182.1Q515.9 182.1 508.6 187.1Q501.4 192 497.3 201Q493.2 210.1 493.2 222.4Q493.2 234.8 497.3 243.9Q501.4 253 508.6 258Q515.9 263.1 525.3 263.1Z"/>
-        </svg>
-        <i class="stop" data-mid data-in="-1" data-out=".16" data-size="o" data-look="pointer" style="left:56.45%;top:63.5%"></i>
-      </h1>
-      <p class="lead">Living on <span>your screen.</span></p>
-      <p class="cue">Scroll. He comes with you.</p>
+  <section class="hero">
+    <h1>Blob lives on your screen</h1>
+    <p>Ask him out loud or type. He answers right beside what you’re doing, with your own Claude account.</p>
+    <div class="acts"><a class="pill" href="https://github.com/codinglamine/blob/releases/latest/download/Blob-windows.zip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"/></svg>Download for Windows</a><a class="pill quiet" href="https://github.com/codinglamine/blob" target="_blank" rel="noopener">See the code</a></div>
+    <p class="fine">Version {{version}}, free. Needs Windows 10 or 11 and Claude Code.</p>
+    <div class="stage" id="stage">
+      <canvas class="fluff" id="him" role="img" aria-label="Blob in 3D: a round blue ball of fur with two dark eyes and a small smile. He looks at your pointer."></canvas>
+      <div class="win ask" data-deep="1.2"><b>You</b><p>Where do I change the margins?</p><b class="me">Blob</b><p>Top left, under Layout.</p></div>
+      <div class="win day" data-deep=".7"><b>Friday</b><ol><li style="--c:#5b9dff"><i>9:00</i>Maths</li><li style="--c:#52c980"><i>12:30</i>Lunch with Nora</li><li style="--c:#ff8ab8"><i>16:00</i>Training</li></ol></div>
+      <div class="win graph" data-deep="1.5"><b>Whiteboard</b><svg viewBox="0 0 220 130" role="img" aria-label="A parabola on a grid"><path class="grid" d="M10 25H210M10 50H210M10 75H210M10 100H210M35 10V120M60 10V120M85 10V120M135 10V120M160 10V120M185 10V120"/><path class="axis" d="M10 100H210M110 10V120"/><path class="curve" d="M45 18Q110 182 175 18"/><circle cx="66.500" cy="62" r="4.500"/><circle cx="153.500" cy="62" r="4.500"/></svg></div>
+      <div class="win todo" data-deep=".9"><b>To do</b><ul><li class="done">Print the lab report</li><li>Call the dentist</li><li>Return library books</li></ul></div>
+      <div class="win page" data-deep="1.1"><b>Packing list</b><p>For three days in Lyon, with one bag.</p><ul><li>Rain jacket</li><li>Two jumpers</li><li>Charger and adapter</li></ul></div>
+      <div class="win talk" data-deep="1.700"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"/></svg><p>“What’s on today?”</p></div>
     </div>
   </section>
 
-  <!-- 2. The laptop opens, he jumps in, and we go in after him. -->
-  <section class="s lap" style="--long:380" data-paint="#f2f2f3">
-    <div class="pin">
-      <h2 class="big mid">He sits on top of everything. <span>Quietly.</span></h2>
-      <div class="room">
-        <div class="laptop">
-          <div class="lid"><div class="screen">
-            <svg class="wall" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
-            <div class="notch"><i></i>09:41</div>
-            <div class="win"><b></b><b></b><b class="h"></b><b></b><b class="h"></b><b></b><b></b><b class="h"></b></div>
-            <div class="mini"><p class="me">What does “x ∈ [0, 5[” mean?</p><p>Any number from 0 up to 5, but not 5 itself.</p></div>
-            <i class="stop" data-in=".4" data-out=".7" data-size="lap" data-look=".mini" style="left:88%;top:93%"></i>
-          </div></div>
-          <div class="base"><i></i></div>
-        </div>
-        <i class="stop" data-in="0" data-out=".15" data-size="13" data-look="pointer" style="left:50%;top:calc(100% - 26px)"></i>
-      </div>
-      <i class="stop" data-in=".9" data-out="1.05" data-size="34" data-look="pointer" data-mid style="left:50%;top:50%"></i>
+  <section class="land one" id="point" style="--land:url(land/day.webp)">
+    <div class="say"><!-- until 1.16.0 --><p class="soon">Coming in the next version</p><!-- end --><h2>He draws on the page you’re reading</h2><p>Ask where something is and he draws a ring around it. Scroll, and the ring stays on the word.</p></div>
+    <div class="paper" id="paper" tabindex="0" role="region" aria-label="A page you can scroll">
+      <article><h3>Why the sky is blue</h3>
+        <p>Sunlight looks white, but it holds every colour. On its way down it meets the molecules of the air, which are far smaller than the waves of the light.</p>
+        <p>Small things scatter short waves much more than long ones. Blue has a short wave and red a long one, and the difference goes by the fourth power:</p>
+        <p class="sum"><span data-ink="loop" data-c="#ff5d8f">(700 ÷ 480)⁴ ≈ 4.5</span></p>
+        <p>Wherever you look, some of that blue comes to your eye.</p>
+        <p>In the evening the light crosses more air. Most of the blue is gone before it reaches you, and <span data-ink="under" data-c="#2f7bff">what is left is orange and red</span>.</p>
+        <p>Violet has an even shorter wave. The sun sends less of it, and our eyes see it less well, so the sky <span data-ink="loop" data-c="#19a974">doesn’t look violet</span>.</p>
+        <p>On the Moon there is no air at all. The sky there is black, even at noon.</p></article>
+      <svg class="ink" aria-hidden="true"></svg>
+      <div class="note" style="--c:#e63e75">so much more blue than red</div>
     </div>
   </section>
 
-  <!-- 3. Hints first. -->
-  <section class="s hints" id="hints" style="--long:420" data-paint="#000000">
-    <div class="pin two">
-      <div class="say"><h2 class="big">He helps you think. <span>The answer comes last.</span></h2>
-        <p>Show him an exercise. He gives you the next step, waits for yours, and only tells you the answer when you really want it.</p></div>
-      <div class="stage"><div class="panel tilt">
-        <i class="stop" data-in=".04" data-out=".96" data-size="15" data-look=".msg.on:last-of-type" data-sit style="left:76%;top:0"></i>
-        <div class="chat">
-          <p class="msg me">Help me solve 2x² − 5x − 3 = 0</p>
-          <p class="msg">It has the shape ax² + bx + c. What are a, b and c here?</p>
-          <p class="msg me">2, −5 and −3</p>
-          <p class="msg">Yes. So what is b² − 4ac?</p>
-          <p class="msg me">49</p>
-          <p class="msg">And √49 is 7. You can finish this one yourself.</p>
-          <p class="msg me">x = 3 or x = −½</p>
-          <p class="msg">Both right. Want a harder one?</p>
-        </div>
-        <div class="type"><span>Reply</span><i></i></div>
-      </div></div>
-    </div>
+  <section class="pair" id="three">
+    <div class="say"><!-- until 1.16.0 --><p class="soon">Coming in the next version</p><!-- end --><h2>Ask for a thing and turn it around</h2><p>He builds 3D models on his whiteboard. Drag to turn one, take it apart, or save it for a 3D printer.</p>
+      <div class="picks" role="group" aria-label="Pick a model"><button type="button" data-m="lamp" aria-pressed="true">Desk lamp</button><button type="button" data-m="water" aria-pressed="false">Water molecule</button><button type="button" data-m="stand" aria-pressed="false">Phone stand</button></div></div>
+    <div class="board"><b id="what">Small desk lamp</b><div id="model"></div></div>
   </section>
 
-  <!-- 4. The whiteboard: a rock falls with your scroll, then it turns round. -->
-  <section class="s draw" style="--long:460" data-paint="#ffd45e">
-    <div class="pin two flip">
-      <div class="stage"><div class="board tilt">
-        <div class="side front">
-          <header>A rock falls off a cliff</header>
-          <svg viewBox="0 0 640 400" aria-hidden="true">
-            <path class="axis" d="M70 40V350H610"/><g class="ticks"></g>
-            <path class="cliff" d="M70 84h112l-8 40 10 34-14 52 12 60-10 80H70Z"/>
-            <path class="way" d=""/><g class="marks"></g><circle class="rock" r="13"/>
-          </svg>
-          <footer><b class="sum">y = 80 − 4.9 t²</b><b class="now">t = 0.0 s</b><b class="high">80 m</b></footer>
-        </div>
-        <div class="side back"><header>The periodic table</header><div class="table"></div>
-          <footer><b>Hydrogen to oganesson</b><b class="src">with the page it came from</b></footer></div>
-      </div></div>
-      <div class="say"><div class="swap"><h2 class="big">You don’t get it? <span>He draws it.</span></h2><h2 class="big">Can’t draw it? <span>He finds it.</span></h2></div>
-        <p>A whiteboard next to him, for graphs, worked maths and things that move by their own formula. You can draw on it too.</p>
-        <i class="stop" data-in=".06" data-out=".95" data-size="17" data-look=".rock" style="left:80px;top:calc(100% + 24vh)"></i></div>
-    </div>
+  <section class="land two" style="--land:url(land/field.webp)">
+    <div class="chat"><p class="q">Help me solve 2x² − 5x − 3 = 0</p><p>It has the shape ax² + bx + c. What are a, b and c here?</p><p class="q">2, −5 and −3</p><p>Yes. So what is b² − 4ac?</p><p class="q">49</p><p>And √49 is 7. You can finish this one yourself.</p></div>
+    <div class="say"><h2>With homework, the answer comes last</h2><p>Show him the exercise and he gives you the next step, then waits for yours. You get the answer when you ask for it.</p></div>
   </section>
 
-  <!-- 5. The stairs. -->
-  <section class="s stairs" style="--long:420" data-paint="#f2f2f3">
-    <div class="pin">
-      <h2 class="big">Point somewhere. <span>He takes the stairs.</span></h2>
-      <div class="flight"><div class="world"></div></div>
-    </div>
+  <section class="land three" style="--land:url(land/dusk.webp)">
+    <div class="say"><h2>He writes the mail and you decide if it goes</h2><p>He can work in the accounts you connected to Claude, such as Gmail, Google Calendar and Notion. You read it first, and nothing is sent or deleted until you say yes.</p></div>
+    <div class="mail" id="mail"><dl><dt>To</dt><dd>Nora</dd><dt>Subject</dt><dd>Re: Saturday</dd></dl><p>Hi Nora,</p><p>Saturday works for me. I’ll bring two board games and something to eat. Is ten too early?</p><p>See you there!</p>
+      <div class="yes"><button type="button" class="pill" data-say="Sent. That was an example, so Nora got nothing.">Send</button><button type="button" class="pill quiet" data-say="Not sent. He keeps it as a draft.">Don’t</button><output></output></div></div>
   </section>
 
-  <!-- 6. What he is made of. -->
-  <section class="s apart" style="--long:420" data-paint="#000000">
-    <div class="pin two">
-      <div class="say"><h2 class="big">Take him apart. <span>He won’t mind.</span></h2>
-        <ol class="parts">
-          <li><b>A skin of springs</b>Twenty-four points and six waves. Touch it and it rings until it is quiet.</li>
-          <li><b>A face</b>Every mouth is three numbers: how wide, how curved, how open.</li>
-          <li><b>Ears</b>One tiny listener that only knows his name. What it hears stays on your PC.</li>
-          <li><b>Eyes on your screen</b>Only when you ask about it. No picture is kept.</li>
-          <li><b>A head</b>Claude, through the plan you already have.</li>
-        </ol></div>
-      <div class="stage"><div class="pile"><div class="spin">
-        <div class="plate" data-n="4"><svg viewBox="0 0 300 300"><path class="ln" d="M150 62v176M62 150h176M88 88l124 124M212 88 88 212"/></svg></div>
-        <div class="plate" data-n="3"><svg viewBox="0 0 300 300"><path class="ln" d="M60 104V76a16 16 0 0 1 16-16h28M196 60h28a16 16 0 0 1 16 16v28M240 196v28a16 16 0 0 1-16 16h-28M104 240H76a16 16 0 0 1-16-16v-28"/><circle class="dot" cx="150" cy="150" r="26"/></svg></div>
-        <div class="plate" data-n="2"><svg viewBox="0 0 300 300"><path class="ln wave" d=""/></svg></div>
-        <div class="plate" data-n="1"><svg viewBox="0 0 300 300"><ellipse class="dot" cx="116" cy="130" rx="15" ry="25"/><ellipse class="dot" cx="184" cy="130" rx="15" ry="25"/><path class="ln lips" d="M116 188q34 28 68 0"/></svg></div>
-        <div class="plate" data-n="0"><svg viewBox="0 0 300 300"><path class="ln skin" d=""/><g class="pts"></g></svg><i class="stop" data-in=".08" data-out=".94" data-size="15" data-look="pointer" data-mid data-lift style="left:50%;top:50%"></i></div>
-      </div></div></div>
-    </div>
+  <section class="dress" id="dress">
+    <h2>Dress him up</h2>
+    <p id="which">On your screen he’s small and flat, so he stays out of your way. The fluffy one lives here, and you can stroke him.</p>
+    <div class="room"><canvas class="fluff" id="model-him" role="img" aria-label="Blob in 3D. He wears what you pick below."></canvas><div id="flat" hidden></div></div>
+    <div class="picks looks" role="group" aria-label="Fluffy or flat"><button type="button" data-look="fluffy" aria-pressed="true">Fluffy</button><button type="button" data-look="flat" aria-pressed="false">As on your screen</button></div>
+    <div class="picks" id="wear" role="group" aria-label="What he wears. You can pick several."><button type="button" data-w="glasses" aria-pressed="true">Glasses</button><button type="button" data-w="shades" aria-pressed="false">Sunglasses</button><button type="button" data-w="phones" aria-pressed="false">Headphones</button><button type="button" data-w="beret" aria-pressed="true">Beret</button><button type="button" data-w="bow" aria-pressed="false">Bow tie</button></div>
+    <div class="picks dots" id="fur" role="group" aria-label="His colour"><button type="button" data-c="blue" style="--c:#2f7bff" aria-label="Blue" aria-pressed="true"></button><button type="button" data-c="pink" style="--c:#ff6fa5" aria-label="Pink" aria-pressed="false"></button><button type="button" data-c="green" style="--c:#2fb877" aria-label="Green" aria-pressed="false"></button><button type="button" data-c="purple" style="--c:#8a6bff" aria-label="Purple" aria-pressed="false"></button></div>
   </section>
 
-  <!-- 7. Your accounts. You press the button. -->
-  <section class="s mail" style="--long:300" data-paint="#ff92bd">
-    <div class="pin two flip">
-      <div class="stage"><div class="letter tilt">
-        <header>Send this reply</header>
-        <p class="to">To: Nora<br>Subject: Re: Saturday</p>
-        <p class="text">Hi Nora,
-
-Saturday works for me. I’ll bring two board games and something to eat. Is ten too early?
-
-See you there!</p>
-        <div class="yn"><button type="button" class="yes">Send</button><button type="button" class="no">Don’t</button></div>
-      </div><i class="stop" data-in=".08" data-out=".94" data-size="17" data-look=".letter .yes" style="left:92%;top:96%"></i></div>
-      <div class="say"><h2 class="big">He writes it. <span>You press send.</span></h2>
-        <p>He can look in your Notion, your mail, your calendar and your to-dos, because they are connected to your Claude. He never sends or changes anything before you have read it and said yes.</p></div>
-    </div>
+  <section class="facts">
+    <h2>What he sees, and where it goes</h2>
+    <dl>
+      <div><dt>Your screen</dt><dd>He looks when you ask about it. The picture goes to Claude with your question.<!-- from 1.16.0 --> While a drawing is up, he watches that part of the screen to follow the page. None of that is kept or sent.<!-- end --></dd></div>
+      <div><dt>Your voice</dt><dd>Your words are turned into text on your PC, and his voice is made there too. No sound leaves it.</dd></div>
+      <div><dt>Your files</dt><dd>He can find, move and rename them. You see every file before it moves, and “put it back” undoes it. Claude gets names, sizes and dates, but not what’s in a file.</dd></div>
+      <!-- from 1.14.0 --><div><dt>Your mouse and keyboard</dt><dd>He can click and type for you when you ask. A line around your screen shows he is busy, and Esc stops him. He never pays and never fills in a password.</dd></div><!-- end -->
+      <div><dt>Your Claude</dt><dd>Questions go to Claude through your own account and count toward your plan. I don’t run a server, so none of it comes to me.</dd></div>
+    </dl>
   </section>
 
-  <!-- 8. Dress him. -->
-  <section class="s dress" style="--long:170" data-paint="#f2f2f3">
-    <div class="pin">
-      <h2 class="big">Dress him. <span>Then poke him.</span></h2>
-      <div class="ring"><i class="stop" data-in="-.1" data-out="1" data-size="40" data-look="pointer" data-play data-mid style="left:50%;top:50%"></i></div>
-      <div class="closet">
-        <div class="seg colors" role="radiogroup" aria-label="Colour"></div>
-        <div class="seg wears" role="radiogroup" aria-label="What he wears"></div>
-        <div class="acts" aria-label="What he does"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 9. Good night. He sleeps as the dot on the i; wake him and it is morning, which has an i too. -->
-  <section class="s end" style="--long:200" data-paint="#000000">
-    <div class="pin">
-      <h2 class="big">That was Blob. <span>He runs on Windows, with your own Claude Code.</span></h2>
-      <p class="bed" role="img" aria-label="Good night."><span aria-hidden="true">Good</span> <span class="time" aria-hidden="true"></span></p>
-      <footer>
-        <span class="logo"><svg role="img" aria-label="Blob" viewBox="14 81.700 592.400 224" fill="currentColor"><path d="M14.1 300V81.7H104.9Q129.2 81.7 145.9 88.8Q162.6 95.8 171.2 108.3Q179.7 120.7 179.7 137.1Q179.7 149.7 174.7 159.6Q169.6 169.5 160.5 176.1Q151.5 182.7 139.2 185.4V185.7Q152.8 186.6 163.7 193.3Q174.6 200 181 211.4Q187.4 222.8 187.4 238.3Q187.4 256.3 178.6 270.3Q169.8 284.2 152.8 292.1Q135.8 300 111.5 300ZM65.5 259.6H102.8Q117.2 259.6 125.4 252.9Q133.6 246.2 133.6 234.5Q133.6 226.5 129.9 220.8Q126.3 215 119.5 211.9Q112.6 208.7 103.1 208.7H65.5ZM65.5 170.4H99.9Q108.4 170.4 114.5 167.4Q120.6 164.5 123.9 159.1Q127.1 153.7 127.1 146.2Q127.1 135.2 119.8 128.7Q112.5 122.2 99.9 122.2H65.5Z"/><path d="M251.9 81.7V300H201.6V81.7Z"/><path d="M539.5 303.4Q529.2 303.4 520.7 300.4Q512.1 297.4 505.5 291.3Q498.9 285.2 494.9 276.1H494.7V300H444.8V81.7H495.2V166.1H495.5Q500.5 157.9 507 152.6Q513.4 147.2 521.7 144.6Q530 141.9 539.9 141.9Q559.5 141.9 574.5 152.1Q589.4 162.3 597.9 180.5Q606.3 198.6 606.3 222.4Q606.3 246.8 598 265.1Q589.7 283.3 574.8 293.3Q559.8 303.4 539.5 303.4ZM525.3 263.1Q534.6 263.1 541.4 258.2Q548.1 253.3 551.7 244.2Q555.3 235.1 555.3 222.4Q555.3 209.8 551.7 200.8Q548.1 191.7 541.4 186.9Q534.6 182.1 525.3 182.1Q515.9 182.1 508.6 187.1Q501.4 192 497.3 201Q493.2 210.1 493.2 222.4Q493.2 234.8 497.3 243.9Q501.4 253 508.6 258Q515.9 263.1 525.3 263.1Z"/><g transform="translate(250 124.300) scale(4.100)"><mask id="o"><path fill="#fff" d="M43.46 24C43.5 25.69 43.36 27.42 43.01 29.09C42.66 30.77 42.13 32.47 41.37 34.03C40.6 35.58 39.61 37.13 38.42 38.42C37.24 39.71 35.78 40.9 34.25 41.75C32.72 42.61 30.95 43.23 29.24 43.55C27.53 43.88 25.7 43.88 24 43.69C22.3 43.5 20.62 43.01 19.06 42.42C17.51 41.83 16.05 41.03 14.67 40.16C13.29 39.29 12 38.3 10.8 37.2C9.6 36.1 8.44 34.9 7.46 33.55C6.48 32.2 5.55 30.7 4.92 29.11C4.28 27.52 3.79 25.74 3.66 24C3.52 22.26 3.65 20.37 4.09 18.66C4.52 16.96 5.3 15.23 6.26 13.76C7.21 12.28 8.48 10.93 9.8 9.8C11.12 8.68 12.66 7.75 14.19 7.01C15.73 6.27 17.37 5.72 19 5.35C20.64 4.97 22.33 4.76 24 4.74C25.67 4.73 27.39 4.89 29.02 5.28C30.65 5.66 32.3 6.26 33.77 7.07C35.25 7.88 36.67 8.95 37.86 10.14C39.05 11.33 40.1 12.76 40.92 14.23C41.74 15.7 42.35 17.34 42.78 18.97C43.2 20.6 43.42 22.31 43.46 24Z"/><ellipse fill="#000" cx="18" cy="21.6" rx="2.9" ry="4.8"/><ellipse fill="#000" cx="30" cy="21.6" rx="2.9" ry="4.8"/><path d="M20.4 30.2q3.6 3.700 7.200 0" fill="none" stroke="#000" stroke-width="2.200" stroke-linecap="round"/></mask><path mask="url(#o)" d="M43.46 24C43.5 25.69 43.36 27.42 43.01 29.09C42.66 30.77 42.13 32.47 41.37 34.03C40.6 35.58 39.61 37.13 38.42 38.42C37.24 39.71 35.78 40.9 34.25 41.75C32.72 42.61 30.95 43.23 29.24 43.55C27.53 43.88 25.7 43.88 24 43.69C22.3 43.5 20.62 43.01 19.06 42.42C17.51 41.83 16.05 41.03 14.67 40.16C13.29 39.29 12 38.3 10.8 37.2C9.6 36.1 8.44 34.9 7.46 33.55C6.48 32.2 5.55 30.7 4.92 29.11C4.28 27.52 3.79 25.74 3.66 24C3.52 22.26 3.65 20.37 4.09 18.66C4.52 16.96 5.3 15.23 6.26 13.76C7.21 12.28 8.48 10.93 9.8 9.8C11.12 8.68 12.66 7.75 14.19 7.01C15.73 6.27 17.37 5.72 19 5.35C20.64 4.97 22.33 4.76 24 4.74C25.67 4.73 27.39 4.89 29.02 5.28C30.65 5.66 32.3 6.26 33.77 7.07C35.25 7.88 36.67 8.95 37.86 10.14C39.05 11.33 40.1 12.76 40.92 14.23C41.74 15.7 42.35 17.34 42.78 18.97C43.2 20.6 43.42 22.31 43.46 24Z"/></g></svg></span>
-        <a class="get" href="https://github.com/codinglamine/blob/releases/latest/download/Blob-windows.zip">Download for Windows</a>
-        <button type="button" class="wake">Wake him up</button>
-        <a class="up" href="whats-new.html">What’s new</a>
-        <a class="up" href="#top">Back to top</a>
-        <span class="by">Made by Ahmadou Lamine Diagne, not by Anthropic</span>
-        <nav aria-label="Lamine elsewhere">
-          <a class="small-only" href="whats-new.html">What’s new</a>
-          <a href="https://github.com/codinglamine" target="_blank" rel="noopener me">GitHub</a>
-          <a href="https://lamine-space.vercel.app" target="_blank" rel="noopener me">Portfolio</a>
-          <a href="https://www.linkedin.com/in/ahmadou-lamine-diagne-ba16a1391/" target="_blank" rel="noopener me">LinkedIn</a>
-          <a href="https://www.instagram.com/lwk_lamine/" target="_blank" rel="noopener me">Instagram</a>
-          <a href="https://www.threads.com/@lwk_lamine" target="_blank" rel="noopener me">Threads</a>
-          <a class="mail-me" data-at="gmail.com" data-to="ahmadoulaminedpro">Email</a>
-        </nav>
-      </footer>
-    </div>
+  <section class="night" style="--land:url(land/night.webp)">
+    <div class="say"><h2>That was Blob. He’s asleep now.</h2><div class="acts"><a class="pill light" href="https://github.com/codinglamine/blob/releases/latest/download/Blob-windows.zip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"/></svg>Download for Windows</a><button type="button" class="pill dark" id="wake">Wake him up</button></div></div>
+    <canvas class="fluff" id="sleeper" role="img" aria-label="Blob asleep on a dark hill."></canvas>
+    <footer>
+      <span>Made by Ahmadou Lamine Diagne, not by Anthropic</span>
+      <nav aria-label="Lamine elsewhere">
+        <a href="https://github.com/codinglamine" target="_blank" rel="noopener me">GitHub</a>
+        <a href="https://lamine-space.vercel.app" target="_blank" rel="noopener me">Portfolio</a>
+        <a href="https://www.linkedin.com/in/ahmadou-lamine-diagne-ba16a1391/" target="_blank" rel="noopener me">LinkedIn</a>
+        <a href="https://www.instagram.com/lwk_lamine/" target="_blank" rel="noopener me">Instagram</a>
+        <a href="https://www.threads.com/@lwk_lamine" target="_blank" rel="noopener me">Threads</a>
+        <a class="mail-me" data-at="gmail.com" data-to="ahmadoulaminedpro">Email</a>
+      </nav>
+    </footer>
   </section>
 </main>
 <script src="../src/ui/liquid.js"></script>
 <script src="../src/ui/blob.js"></script>
 <script src="../src/ui/acts.js"></script>
+<script src="../src/ui/pen.js"></script>
+<script src="../src/ui/solid.js"></script>
+<script src="../src/ui/model.js"></script>
+<script src="fluffy.js"></script>
 <script src="site.js"></script>
 </body>
 </html>

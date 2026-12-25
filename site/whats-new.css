@@ -1,7 +1,6 @@
-/* What's new: paper, big letters, and him beside the version you are reading. He puts on what goes with it. */
-html { background: #f2f2f3; scroll-behavior: smooth; }
-.news { min-height: 100vh; padding-top: 56px; } .news .bar { --on: #f2f2f3; --ink-on: var(--ink); }
-.news h1 { padding: clamp(40px, 9vh, 110px) var(--edge) clamp(56px, 11vh, 130px); }
+/* What's new: big letters, and him beside the version you are reading. He puts on what goes with it. */
+.news { min-height: 100vh; padding-top: 56px; }
+.news h1 { padding: clamp(48px, 10vh, 110px) var(--edge) 0; text-align: center; } .news .under { margin: 18px auto clamp(64px, 12vh, 130px); padding: 0 var(--edge); text-align: center; font-size: 20px; color: var(--soft); }
 .list { display: grid; grid-template-columns: minmax(188px, 1fr) minmax(0, 700px) minmax(0, 0.55fr); padding: 0 var(--edge); }
 .rail { position: relative; } #he { position: sticky; top: calc(46vh - 70px); width: 140px; height: 140px; margin: 0 auto; }
 .day { margin: 0 0 30px; color: #6d6d75; font-weight: 500; }
@@ -15,7 +14,7 @@ html { background: #f2f2f3; scroll-behavior: smooth; }
 .low { display: flex; flex-wrap: wrap; gap: 8px 26px; padding: clamp(60px, 12vh, 130px) var(--edge) 34px; font-size: 15px; font-weight: 600; } .low a { color: inherit; padding: 8px 0; text-decoration: none; } .low a:hover { text-decoration: underline; text-underline-offset: 4px; } .low span { margin-left: auto; padding: 8px 0; font-weight: 400; color: #6d6d75; }
 @media (max-width: 860px) {
   .list { grid-template-columns: minmax(0, 1fr); } .rail { position: static; } #he { position: fixed; z-index: 5; right: 14px; top: auto; bottom: 18px; width: 84px; height: 84px; pointer-events: none; }
-  .news::after { content: ''; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: 128px; pointer-events: none; background: linear-gradient(transparent, #f2f2f3 62%); } /* the floor he stands on: the words fade before they reach him */
+  .news::after { content: ''; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: 128px; pointer-events: none; background: linear-gradient(transparent, #fff 62%); } /* the floor he stands on: the words fade before they reach him */
   .all article { gap: 0 14px; } .all li { padding-right: 4px; } .low span { margin-left: 0; } .low { padding-bottom: 136px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
