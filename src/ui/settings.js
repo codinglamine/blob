@@ -2,7 +2,7 @@
 // the blob changes while you look at it.
 const NAMES = { blue: 'Blue', teal: 'Teal', green: 'Green', yellow: 'Yellow', red: 'Red', pink: 'Pink', purple: 'Purple', grey: 'Grey' };
 const SHAPE_NAMES = { drop: 'Drop', pebble: 'Pebble', bean: 'Bean', puddle: 'Puddle', clover: 'Clover', flower: 'Flower' };
-const WEAR_NAMES = { none: 'Nothing', beret: 'Beret', bow: 'Bow tie', glasses: 'Glasses', phones: 'Headphones', shades: 'Sunglasses', tache: 'Moustache' };
+const WEAR_NAMES = { beret: 'Beret', bow: 'Bow tie', glasses: 'Glasses', phones: 'Headphones', shades: 'Sunglasses', tache: 'Moustache' };
 const MANNER_SAYS = { sunny: 'Warm and light.', cheeky: 'Dry, with a joke now and then.', calm: 'Few words, no jokes.' };
 const MODEL_SAYS = { quick: 'Claude Haiku: the fastest, for small questions.', balanced: 'Claude Sonnet: quick, and good at exercises.', best: 'Claude Opus: the strongest. Slower, and it uses your limit faster.' };
 const keyName = (k) => (k ? k.split('+').map((p) => ({ Control: 'Ctrl', Super: 'Win' }[p] || p)).join(' + ') : 'None');
@@ -44,48 +44,51 @@ function settingsPage(box, send) {
     const all = Object.entries(SHAPE_NAMES).map(([shape, name]) => { const b = make('button'); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name); b.onclick = () => set('shape', shape); row.append(b); return [shape, b]; });
     let drawn = '';
     l.append(row); slidePill(row, '.on', 240);
-    update.push((s) => { const now = [s.color, s.custom].join(); if (now !== drawn) { drawn = now; for (const [shape, b] of all) b.innerHTML = blobSvg({ ...s, shape, wear: 'none', shades: false, tache: false }, 24); } for (const [shape, b] of all) b.classList.toggle('on', s.shape === shape); }); }
+    update.push((s) => { const now = [s.color, s.custom].join(); if (now !== drawn) { drawn = now; for (const [shape, b] of all) b.innerHTML = blobSvg({ ...s, shape, wear: [], shades: false, tache: false }, 24); } for (const [shape, b] of all) b.classList.toggle('on', s.shape === shape); }); }
   choose('size', 'Size', { s: 'Small', m: 'Medium', l: 'Large' });
-  { const { l } = line('Wears', '', true), row = make('div', 'picks');
-    const all = Object.entries(WEAR_NAMES).map(([w, name]) => { const b = make('button'); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name); b.onclick = () => set('wear', w); row.append(b); return [w, b]; });
+  { const { l } = line('Wears', 'As much of it at once as you like.', true), row = make('div', 'picks');
+    const all = Object.entries(WEAR_NAMES).map(([w, name]) => { const b = make('button'); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name); b.onclick = () => { const on = state.settings.wear, not = { glasses: 'shades', shades: 'glasses' }[w]; set('wear', on.includes(w) ? on.filter((x) => x !== w) : [...on.filter((x) => x !== not), w]); }; row.append(b); return [w, b]; });
     let was = '';
-    l.append(row); slidePill(row, '.on', 240);
-    update.push((s) => { const now = [s.color, s.custom, s.shape].join(); if (now !== was) { was = now; for (const [w, b] of all) b.innerHTML = blobSvg({ ...s, wear: w, shades: w === 'shades', tache: w === 'tache' }, 24); } for (const [w, b] of all) b.classList.toggle('on', s.wear === w); }); }
+    row.classList.add('many'); l.append(row);
+    update.push((s) => { const now = [s.color, s.custom, s.shape].join(); if (now !== was) { was = now; for (const [w, b] of all) b.innerHTML = blobSvg({ ...s, wear: [w], shades: w === 'shades', tache: w === 'tache' }, 24); } for (const [w, b] of all) { b.classList.toggle('on', s.wear.includes(w)); b.setAttribute('aria-pressed', s.wear.includes(w)); } }); }
   toggle('dress', 'Dresses for the job', 'Glasses to read, headphones to listen, a nightcap to sleep.');
   choose('theme', 'Panel', { system: 'Auto', light: 'Light', dark: 'Dark' });
   choose('panel', 'Panel size', { m: 'Regular', l: 'Large' });
   choose('button', 'Send button', { plain: 'Plain', blob: 'Blob’s colour' });
 
   title('Character');
-  choose('character', 'What it’s like', { sunny: 'Sunny', cheeky: 'Cheeky', calm: 'Calm' }, MANNER_SAYS, true);
-  toggle('chatty', 'Says things by itself', 'A line in a bubble now and then: when you’re back, when it’s late.');
-  choose('roam', 'Moves around', { off: 'Off', some: 'A little', lots: 'A lot' }, { off: 'It stays where you put it.', some: 'Now and then it goes for a stroll, close to where you put it.', lots: 'It strolls along the whole edge of your screen.' }, true);
+  choose('character', 'What he’s like', { sunny: 'Sunny', cheeky: 'Cheeky', calm: 'Calm' }, MANNER_SAYS, true);
+  toggle('chatty', 'Says things by himself', 'A line in a bubble now and then: when you’re back, when it’s late.');
+  toggle('suggest', 'Suggests things', 'What to ask next, and a few times a day a bubble about your calendar or your list. He doesn’t look at your screen for this.');
+  choose('roam', 'Moves around', { off: 'Off', some: 'A little', lots: 'A lot' }, { off: 'He stays where you put him.', some: 'Now and then he goes for a stroll, close to where you put him.', lots: 'He strolls along the whole edge of your screen.' }, true);
 
   title('Answers');
   choose('model', 'Claude', { quick: 'Quick', balanced: 'Balanced', best: 'Best' }, MODEL_SAYS, true);
   toggle('plan', 'Only my Claude plan', 'Leaves out an API key that is set on this PC, so that nothing costs extra.');
   toggle('steps', 'Explain in small steps', 'One piece at a time, slowly, with a question or a small exercise after each.');
-  toggle('hints', 'Hints first', 'On an exercise it gives hints, one at a time, and the answer last.');
-  button('Your own notes', 'How it should help you, in your words.', 'Open', () => send('notes'));
+  toggle('hints', 'Hints first', 'On an exercise he gives hints, one at a time, and the answer last.');
+  toggle('helpers', 'Agents', '“Find me three good microphones meanwhile”: a second Claude does it while you go on. Two at a time at most. They only read, and anything they want to send or change comes to you first. They use up your Claude limit faster than a question does.');
+  button('Your own notes', 'How he should help you, in your words.', 'Open', () => send('notes'));
 
   title('Your day');
   button('Todoist', 'Your to-dos and reminders, through your Claude account.', 'Open', () => send('view', 'todo'));
 
   toggle('accounts', 'Your accounts', () => {
     const a = state && state.accounts, on = a && a.on.length ? a.on.join(', ') : 'The ones you connected to Claude, such as Notion and Gmail';
-    return `${on}. Blob looks something up there when you ask for something of yours. It can also make, change and delete there. Before it does, it shows you exactly what, and waits for your yes. It can’t pay.${a && a.off.length ? ` Not signed in: ${a.off.join(', ')}.` : ''}`;
+    return `${on}. Blob looks something up there when you ask for something of yours. He can also make, change and delete there. Before he does, he shows you exactly what, and waits for your yes. He can’t pay.${a && a.off.length ? ` Not signed in: ${a.off.join(', ')}.` : ''}`;
   });
-  toggle('files', 'Your files', 'It can find, open, move and rename files in Desktop, Documents, Downloads, Pictures, Music and Videos, and put them in the Recycle Bin. You see every file first. “Put it back” undoes the last time. Names, sizes and dates go to Claude, never what is in a file.');
+  toggle('hands', 'Use your screen', 'Ask for something in a program or on a site, and he clicks and types for you. While he does, there is a line around your screen: Esc stops him, and so does moving the mouse. He asks before he sends, deletes, posts or installs. He never pays and never fills in a password. A picture of your screen goes to Claude at every step, and that uses a good part of your plan. Opening programs works without this.');
+  toggle('files', 'Your files', 'He can find, open, move and rename files in Desktop, Documents, Downloads, Pictures, Music and Videos, and put them in the Recycle Bin. You see every file first. “Put it back” undoes the last time. Names, sizes and dates go to Claude, never what is in a file.');
   toggle('here', 'Where you are', 'For “a florist near me”. Windows says where this PC is, only when you ask for something near you. OpenStreetMap, the free map, gets the spot to about a hundred metres. Claude only hears how far things are. Off: name the town yourself.');
   only('notch', 'calendar', 'Calendar', 'From the notch. The names and times of what is planned go to Claude when you ask about your day, and only then.');
 
   title('Talking');
   toggle('sendTalk', 'Send when you stop talking', 'Off: the words wait in the box, so you can change them.');
-  choose('aloud', 'Answers out loud', { off: 'Never', talk: 'When I talk', always: 'Always' }, { off: 'It only writes.', talk: 'When you ask out loud, it answers out loud.', always: 'Also when you type.' }, true);
+  choose('aloud', 'Answers out loud', { off: 'Never', talk: 'When I talk', always: 'Always' }, { off: 'He only writes.', talk: 'When you ask out loud, he answers out loud.', always: 'Also when you type.' }, true);
   choose('who', 'Its voice', { michael: 'Michael', george: 'George', paul: 'Paul', eve: 'Eve', jane: 'Jane', vera: 'Vera' }, null, true);
-  { const row = choose('french', 'Its voice in French', { own: 'Its own', windows: 'Windows' }, { own: 'The same person as in English. Heavy: it takes over a gigabyte of memory while you talk.', windows: 'Light, and there at once, but another voice.' }, true); update.push(() => { row.style.display = state && state.friends && state.friends.french ? '' : 'none'; }); }
-  toggle('sounds', 'Small sounds', 'A drop when it listens and when it got you, and soft bubbles while it thinks about what you said.');
-  toggle('hey', 'Listen for “hey Blob”', 'Always ready. Keeps the microphone open, with only a tiny listener awake. What it hears stays on this PC.');
+  { const row = choose('french', 'His voice in French', { own: 'Its own', windows: 'Windows' }, { own: 'The same person as in English. Heavy: it takes over a gigabyte of memory while you talk.', windows: 'Light, and there at once, but another voice.' }, true); update.push(() => { row.style.display = state && state.friends && state.friends.french ? '' : 'none'; }); }
+  toggle('sounds', 'Small sounds', 'A drop when he listens and when he got you, and soft bubbles while he thinks about what you said.');
+  toggle('hey', 'Listen for “hey Blob”', 'Always ready. Keeps the microphone open, with only a tiny listener awake. What he hears stays on this PC.');
   toggle('goOn', 'Keep the conversation going', 'He listens again after every answer, so you can just reply. Say “stop” or “thanks” to end it.');
 
   title('Shortcuts');
@@ -108,14 +111,16 @@ function settingsPage(box, send) {
   }
 
   title('Blob');
-  toggle('hover', 'Menu when you point at it', 'Off: right-click it for the menu.');
+  toggle('hover', 'Menu when you point at him', 'Off: right-click him for the menu.');
   only('ridge', 'ridge', 'Side panel in Ridge', 'In Ridge, a click opens Claude at the side, and Blob goes into it.');
   toggle('login', 'Start with Windows');
   { const b = button('What’s new', ' ', 'Open', () => send('view', 'news')), under = b.previousSibling.querySelector('.less'); update.push((s, more) => { under.textContent = `You have version ${more.version}.`; }); }
-  toggle('updates', 'Look for a newer version', 'It asks GitHub once a day and tells you when there is one. Nothing about you goes along.');
-  button('Place', 'Drag it anywhere. This puts it back in its corner.', 'Put back', () => send('home'));
-  button('Quit', 'It comes back the next time you start it.', 'Quit', () => send('quit'));
-  box.append(make('p', 'foot', 'Claude answers, through Claude Code, the way you signed in there. Two other models run on this PC only: Parakeet writes down what you say, and Pocket TTS is its voice. What you ask, and a picture of your screen when you ask for one, goes to Claude. So does your to-do list, but only when you ask about it. Your voice, your chats and these settings stay here.'));
+  toggle('updates', 'Look for a newer version', 'He asks GitHub once a day and tells you when there is one. Nothing about you goes along.');
+  button('Place', 'Drag him anywhere. This puts him back in his corner.', 'Put back', () => send('home'));
+  button('Set up', 'Claude Code, signing in, and what he needs to hear you.', 'Open', () => send('setup'));
+  button('Restart', 'When something is stuck. He is back in a few seconds, with your chats.', 'Restart', () => send('restart'));
+  button('Quit', 'He comes back the next time you start him.', 'Quit', () => send('quit'));
+  box.append(make('p', 'foot', 'Claude answers, through Claude Code, the way you signed in there. Two other models run on this PC only: Parakeet writes down what you say, and Pocket TTS is his voice. What you ask, and a picture of your screen when you ask for one, goes to Claude. So does your to-do list, but only when you ask about it. Your voice, your chats and these settings stay here.'));
 
   return (s, more) => update.forEach((f) => f(s, more));
 }

@@ -1,6 +1,6 @@
 // Blob: a drop of liquid that floats on your screen, with Claude behind it.
 // This file starts everything and decides what a click, a key or an answer leads to. README.md draws the whole picture.
-const { app, BrowserWindow, ipcMain, globalShortcut, nativeTheme, nativeImage, powerMonitor, shell, clipboard, screen, session, systemPreferences, Tray } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, nativeTheme, nativeImage, dialog, powerMonitor, shell, clipboard, screen, session, systemPreferences, Tray } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -16,13 +16,15 @@ process.on('uncaughtException', log); process.on('unhandledRejection', log);
 
 const { Store } = require('./store');
 const { Brain, program } = require('./brain');
-const { Ears } = require('./ears');
+const { Ears, NEEDS } = require('./ears');
 const { Voice, FRENCH } = require('./voice');
 const { Clock } = require('./clock');
 const { Tasks, whenOf, taskish } = require('./tasks');
 const { Errand } = require('./errand');
 const { line } = require('./lines');
 const { signs } = require('./marks');
+const { onSheet, spotOf, Still } = require('./point'), { handOff, isOurs } = require('./make');
+const { Hands } = require('./hands'), { Apps, appOf } = require('./apps'), { Driver, useScreen } = require('./driver');
 const { remote, sorry } = require('./remote'); const { tabOf } = require('./tabs'), { mailish, accountIn, mailStory, mailPage, mailWords, wantsMail } = require('./mail');
 const { Full } = require('./full');
 const { dayish, dayStory } = require('./day');
@@ -30,12 +32,16 @@ const { briefish, briefStory, changesIn, inShort, wantsBrief, todayish, readOut,
 const { wantsList, backish, pastStory } = require('./past');
 const { News, wantsNews } = require('./updates');
 const { easelish, easelStory, easelIn, easelShort } = require('./easel');
-const { halts, NOTHING_MORE, YES, NO, SEND, goesOn, scrap, patience, SAID } = require('./turns');
-const french = require('./french'), { say, sayIt, langOf } = french;
+const { halts, smooth, NOTHING_MORE, YES, NO, SEND, goesOn, scrap, patience, settles, SAID } = require('./turns');
+const french = require('./french'), { say, sayIt, sayIn, langOf } = french;
 let tongue = 'en'; // what you spoke last: French or English
 const { Reach, inWords, mail, paperOf, rewrite, toDraft } = require('./reach'), { Files, isFiles } = require('./files');
-const { Library, wish } = require('./library'), { Nearby, isPlaces, nearMe, whereAmI, placesStory, mapLink, tileUrl, phoneOf } = require('./nearby');
-const { Float, Panel, Menu, Words, Board, Large, pick } = require('./windows');
+const { Crew, choice, wantsCrew, endsCrew, headline } = require('./crew');
+const { nudge, plateOf, keep: keepHad } = require('./nudge');
+const { pageHtml, wordOf, fileName, pagesIn } = require('./page');
+const { word } = require('./word'), { Library, wish } = require('./library'), { Nearby, isPlaces, nearMe, whereAmI, placesStory, mapLink, tileUrl, phoneOf } = require('./nearby');
+const { Frame, Ink, Float, Panel, Menu, Words, Board, Large, SetUp, pick } = require('./windows');
+const { Setup } = require('./setup');
 const { BLOB_COLORS } = require('./ui/liquid');
 const places = require('./places');
 const moves = require('./moves');
@@ -63,13 +69,14 @@ let floatWas = '';
 // What it has on: what you chose, or something for what it is doing.
 let phones = 0, phonesOff = 0; // it keeps the headset on for a moment longer, so that it doesn't come off between listening, thinking and speaking
 function wears() {
-  if (voice.on || talking || (brain.busy && brain.last && brain.last.spoken)) { phones = Date.now(); return 'headset'; } // always, so that you can see it is listening or speaking
-  if (Date.now() - phones < 350) { clearTimeout(phonesOff); phonesOff = setTimeout(() => tellFloat(), 360); return 'headset'; }
-  if (S.dress && !hold) { if (asleep) return 'cap'; if ((brain.busy || looking) && S.wear !== 'shades') return 'glasses'; }
-  return S.wear === 'shades' || S.wear === 'tache' ? 'none' : S.wear; // those are part of its face
+  const own = S.wear.filter((w) => w !== 'shades' && w !== 'tache'), but = (more, ...off) => [...own.filter((w) => !off.includes(w)), more]; // those two are part of its face
+  if (voice.on || talking || (brain.busy && brain.last && brain.last.spoken)) { phones = Date.now(); return but('headset', 'phones'); } // always, so that you can see it is listening or speaking
+  if (Date.now() - phones < 350) { clearTimeout(phonesOff); phonesOff = setTimeout(() => tellFloat(), 360); return but('headset', 'phones'); }
+  if (S.dress && !hold) { if (asleep) return but('cap', 'beret', 'phones'); if ((brain.busy || looking) && !S.wear.includes('shades')) return but('glasses', 'glasses'); }
+  return own;
 }
 function tellFloat() {
-  const s = { look: { color: S.color, custom: S.custom, shape: S.shape, shades: S.wear === 'shades', tache: S.wear === 'tache' }, wear: wears(), says: !!talking, waits: S.sounds && !!asked && !!asked.spoken && S.aloud !== 'off' && (looking || brain.busy) && !talking && !voice.on, size: float.host, mood: mood(), more: unread && !panel.open, asleep }, key = JSON.stringify(s);
+  const s = { look: { color: S.color, custom: S.custom, shape: S.shape, shades: S.wear.includes('shades'), tache: S.wear.includes('tache') }, wear: wears(), says: !!talking, waits: S.sounds && !!asked && !!asked.spoken && S.aloud !== 'off' && (looking || brain.busy) && !talking && !voice.on, size: float.host, mood: mood(), more: unread && !panel.open, asleep }, key = JSON.stringify(s);
   if (key !== floatWas) { floatWas = key; float.win.tell('state', s); }
 }
 const tip = () => (store.chats.length > 3 ? '' : [S.openKey && `${keyName(S.openKey, ' + ')} opens and closes this.`, S.talkKey && `${keyName(S.talkKey, ' + ')} to talk.`].filter(Boolean).join(' ')); // only in the beginning
@@ -81,9 +88,10 @@ function tellPanel() {
     view, dark: dark(), settings: S, taken, ...spot, tip: tip(),
     micTrouble, chat: brain.chat, busy: brain.busy || looking, step: listing ? 'list' : into ? 'into' : looking ? 'look' : brain.step || '', draft: brain.busy ? require('./brain').clean(brain.draft) : '', since: looking || brain.since, canAgain: brain.canAgain,
     timers: clock.list.map(({ id, at, text }) => ({ id, at, text })),
-    tasks: view === 'todo' ? { on: tasks.on, busy: !!tasks.busy, error: tasks.error, days: tasks.rows() } : null,
+    tasks: view === 'todo' ? { on: tasks.on, busy: !!tasks.busy, error: tasks.error, days: tasks.rows(), did: tasks.did } : null,
     brief: view === 'brief' ? briefNow() : null, mail: view === 'mail' ? mailNow() : null,
     version: news.version, news: view === 'news' ? news.page() : null,
+    crew: crew ? crew.list.map((h) => (view === 'crew' ? { ...h, head: headline(h.text) } : { id: h.id, state: h.state, now: h.now })) : [], plate: plate ? plate.id : '',
     past: view === 'past' ? store.chats.map(({ id, title, at }) => ({ id, title, at })) : [],
     voice: { on: voice.on, ready: voice.ready, text: unnamed(voice.text), called: voice.by === 'name' }, talking: talking === 'answer',
   });
@@ -95,7 +103,7 @@ function tellDraft() {
   soon = setTimeout(() => {
     soon = 0;
     if (!brain.busy) return;
-    tellFloat(); tellWords();
+    tellFloat(); tellWords(); if (brain.step === 'web' && !brain.draft.trim() && loudly()) meanwhile(say('web', tongue));
     if (brain.step === 'write') { does('word'); early(signs(brain.draft).list); if (loudly()) aloud(brain.draft); else marks(brain.draft); }
     if (panel.win && !panel.win.isDestroyed()) panel.win.tell('draft', { busy: true, step: brain.step, draft: require('./brain').clean(brain.draft), since: brain.since });
   }, 50);
@@ -113,12 +121,14 @@ let sentence = ''; // what its voice is saying now
 const voiced = () => loudly() && speaker.can;
 function lines() {
   const { id, msgs } = brain.chat, busy = brain.busy || looking, last = msgs[msgs.length - 1], heard_ = voiced() && (talking === 'answer' || busy);
-  const one = (m, i) => { const t = bare(m.role === 'ask' ? `${m.text}${m.how === 'done' ? ': done.' : m.how ? '.' : ':'}${!m.how && m.detail ? '\n' + cutAt(m.detail, 150) : ''}${m.how ? '' : `\nSay ${m.word ? `“${{ send: 'send it', delete: 'delete it', do: 'do it' }[m.word]}”` : 'yes'}, or click me.`}` : m.text), who = m.role === 'user' ? 'you' : m.role === 'claude' || m.role === 'bell' || m.role === 'ask' ? 'blob' : 'note'; return { id: `${id}-${i}`, who, text: who === 'you' ? cutAt(t, 130) : heard_ && i === msgs.length - 1 && sentence ? sentence : cutAt(t, 260, ' … Click me for the rest.') }; };
+  const one = (m, i) => { const t = bare(m.role === 'ask' ? `${m.text}${m.how === 'done' ? ': done.' : m.how === 'claude' ? (m.copied ? ': paste it in Claude.' : ': press Enter in Claude.') : m.how ? '.' : ':'}${!m.how && m.detail ? '\n' + cutAt(m.detail, 150) : ''}${m.how ? '' : `\nSay ${m.word ? `“${{ send: 'send it', delete: 'delete it', do: 'do it' }[m.word]}”` : 'yes'}, or click me.`}` : m.text), who = m.role === 'user' ? 'you' : m.role === 'claude' || m.role === 'bell' || m.role === 'ask' ? 'blob' : 'note'; return { id: `${id}-${i}`, who, text: who === 'you' ? cutAt(t, 130) : heard_ && i === msgs.length - 1 && sentence ? sentence : cutAt(t, 260, ' … Click me for the rest.') }; };
   const all = msgs.map(one).slice(voice.on ? -1 : -2);
   if (voice.on) { const t = unnamed(voice.text); all.push({ id: `${id}-${msgs.length}`, who: 'you', text: t ? t.slice(-220) : voice.ready ? 'Listening' : 'One moment', wait: !t }); }
   else if (busy) { const t = heard_ ? sentence : cutAt(bare(require('./brain').clean(brain.draft)), 260, ' …'); all.push({ id: `${id}-${msgs.length}`, who: 'blob', text: t || (listing ? 'Looking at your list' : into ? into : looking ? 'Looking at your screen' : brain.step === 'web' ? 'Looking it up' : 'Thinking'), wait: !t }); }
   else if (last && last.role === 'claude' && last.by) all.push({ id: 'by', who: 'note', text: last.by });
-  return all.map((l, i, a) => ({ ...l, old: i < a.length - 1 && a[a.length - 1].id !== 'by' }));
+  const out = all.map((l, i, a) => ({ ...l, old: i < a.length - 1 && a[a.length - 1].id !== 'by' }));
+  if (!voice.on && !busy && !talking && S.suggest && last && last.next) { chips = last.next.map((t) => ({ text: t, ask: t })); out.push({ id: `next-${msgs.length}`, who: 'chips', list: last.next }); } // what you could say next
+  return out;
 }
 // With the whiteboard open the words are a line under the drawing. Not read out loud, then it is all of the answer, to scroll.
 let saidWas = '';
@@ -137,7 +147,7 @@ function tellWords() {
   if (board.open) { if (words.open) words.close(); wordsWas = ''; return tellBoard(going_on); }
   if (!telling || panel.open || hidden || locked || float.walks) return;
   const list = lines(), last = brain.chat.msgs[brain.chat.msgs.length - 1];
-  const for_ = going_on ? 0 : !last ? 1200 : last.role === 'bell' ? 40000 : loudly() ? 5000 : Math.min(20000, 3500 + Math.min(300, last.text.length) * 60); // time to read it, unless you have heard it
+  const for_ = going_on ? 0 : !last ? 1200 : last.role === 'bell' ? 40000 : loudly() ? (last.next && S.suggest ? 9000 : 5000) : Math.min(20000, 3500 + Math.min(300, last.text.length) * 60); // time to read it, unless you have heard it
   const key = JSON.stringify([list, for_]); if (key === wordsWas && words.open) return;
   wordsWas = key; words.show(list, { dark: dark(), for_, off: about_ });
 }
@@ -152,7 +162,8 @@ function marks(draft, whole) { const { list } = signs(draft, whole); while (did 
 function act(m) {
   if (m.row) { lit = m.row; if (panel.open && LISTS.includes(view)) tellBrief(); return; }
   if (m.draw) { if (!drawing.length) setTimeout(() => { const rows = drawing.splice(0).map(shelf).filter(Boolean); onBoard().then(() => board.draw(rows)); }, 0); drawing.push(m.draw); }
-  else if (m.go && seenOn && (!went || loudly())) { went++; pointAt({ x: seenOn.x + (seenOn.width * m.go[0]) / 100, y: seenOn.y + (seenOn.height * m.go[1]) / 100 }); }
+  else if (m.ink && seenOn && seenOn.pic) mark_(m.ink);
+  else if (m.go && seenOn && seenOn.pic && (!went || loudly())) { const [x, y] = [m.go[0] / seenOn.pic.width, m.go[1] / seenOn.pic.height]; if (x <= 1 && y <= 1) { went++; pointAt({ x: seenOn.x + seenOn.width * x, y: seenOn.y + seenOn.height * y }); } }
 }
 const drawing = [];
 // Something real on the board: a picture, a video, a page. It gets a number and an empty place at once, and is put in when it is there.
@@ -228,6 +239,7 @@ function tellNews() {
   news.told(); telling = false; words.say(l, { dark: dark(), ms: 14000 }); does('joy'); newsUntil = Date.now() + 18000;
 }
 function minute() { // once a minute: is it late, or have you been going for long?
+  suggest().catch(log);
   news.look(); tellNews();
   if (tasks.on && !TEST && !locked && Date.now() - tasks.at > 2 * 3600000 && powerMonitor.getSystemIdleTime() < 300) tasks.load(true); // what you put in it on your phone meanwhile
   if (asleep || locked) { up = Date.now(); return; }
@@ -261,7 +273,7 @@ async function openPanel(view_ = 'chat', { quiet = false, ...extra } = {}) {
   if (new_ && unsent) { w.tell('words', unsent); unsent = ''; }
   if (quiet) { w.showInactive(); w.moveTop(); } else { w.show(); w.focus(); }
   float.top();
-  w.tell('enter', extra);
+  w.tell('enter', extra); if (extra.open) w.tell('open-one', extra.open);
   does('hop');
   brain.warm(); rest();
 }
@@ -277,11 +289,11 @@ function closePanel() {
   return new Promise((done) => setTimeout(() => { if (!panel.open && panel.win && !panel.win.isDestroyed()) { panel.win.hide(); view = 'chat'; } besideAll(); done(); }, 120));
 }
 // A click, the shortcut or the Copilot key. In Ridge that is Claude in Ridge's own side panel.
-async function toggle() { if (!panel.open && Date.now() < newsUntil) { newsUntil = 0; return openPanel('news'); } if (panel.open && !hidden) { quiet(); return closePanel(); } if (unread || !(await inRidge())) openPanel(); }
+async function toggle() { if (driver && driver.on && !pending) return driver.stop(); if (!panel.open && Date.now() < newsUntil) { newsUntil = 0; return openPanel('news'); } if (panel.open && !hidden) { quiet(); return closePanel(); } if (unread || !(await inRidge())) openPanel(); }
 function hideBlob() { quiet(); menu.close(); words.close(); closePanel(); hidden = true; inside = false; does('leave'); setTimeout(() => { if (hidden) float.win.hide(); }, 170); }
 function showBlob() { if (diving) { clearInterval(float.glide); float.landing = null; float.place(float.out); } hidden = inside = diving = false; // called while it was jumping: it stands in its own place again, not halfway
   float.win.showInactive(); does('come'); settle(1200); }
-function quit() { closePanel(); does('leave'); setTimeout(() => app.quit(), 190); }
+function quit(again) { closePanel(); does('leave'); setTimeout(() => { if (again && !TEST) app.relaunch({ args: process.argv.slice(1).filter((a) => a !== '--quit') }); app.quit(); }, 190); } // again: it comes straight back
 
 let resting = 0;
 function rest() { // whatever isn't needed gives its memory back
@@ -293,12 +305,13 @@ function wake() { active = Date.now(); if (asleep) { asleep = false; tellFloat()
 // --- Asking -----------------------------------------------------------------------------------------------
 const KINDS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 let asked = null; // the question it is busy with
+const MAILS = 'Looking in Gmail'; // what stands beside him while he reads your mail, before Claude is asked anything
 // Whatever goes wrong on the way to Claude, it says so and is ready for the next question. It must never just stay silent.
 async function ask(q) {
   if (!brain.busy && !looking) asked = q;
   try { await ask_(q); } catch (e) {
     log(e); looking = listing = false; if (brain.busy) brain.stop(true); quiet();
-    brain.chat.msgs.push({ role: 'error', text: 'Something went wrong in Blob itself, so your question didn’t get through. Ask it again.' }); if (!panel.open) telling = true; fx('oops'); does('sorry'); tellAll();
+    brain.chat.msgs.push({ role: 'error', text: 'Something went wrong in Blob, so your question didn’t get through. Ask it again.' }); if (!panel.open) telling = true; fx('oops'); does('sorry'); tellAll();
     if (q.spoken && S.aloud !== 'off') { speaker.fresh(); talking = 'aside'; speaker.say(say('wrong', tongue)); tellFloat(); }
   }
 }
@@ -307,6 +320,8 @@ async function ask_({ text, screen: seen, files, spoken, after, brief: ofBrief, 
   if (!text || brain.busy || looking) return;
   tongue = langOf(text, tongue); speaker.lang = tongue; const cmd = french.command(text) || text; // a short command in French, as the English one
   if (pending) { const word = pending.word; if ((word && SAID[word].test(text)) || (YES.test(text) && !(word && spoken))) return agree(true); if (YES.test(text)) { talking = 'answer'; speaker.fresh(); speaker.say(sayIt(word, tongue)); tellFloat(); return; } if (NO.test(text)) return agree(false); brain.news.push(`They answered your question (${pending.text}) with something else, so it was not done.${changedMail()}`); drop(); } // the answer to its own question; anything else is a no
+  if (plate && !(files && files.length)) { const pick = choice(text, plate.cards.length); if (pick) return take(pick, spoken); plate = null; } // the cards: "the first two", "not now"
+  if (crew && !(files && files.length)) { if (wantsCrew(text)) return void openPanel('crew', { quiet: !!spoken }); if (crew.busy && endsCrew(text)) { crew.stopAll(); does('hop'); return aside(tongue === 'fr' ? 'C’est arrêté.' : 'They’ve stopped.', spoken); } }
   const place = !seen && !(files && files.length) && where(cmd, about()); // "go to the top left": it goes, without asking Claude
   const about_board = !files || !files.length ? /^\W*(?:(?:hey|ok|okay)\W+)?(?:blob\W+)?(?:please\s+)?(open|show|close|hide|clear|wipe|clean)\s+(?:up\s+)?(?:the|a|my|your)?\s*(?:white\s?)?board\W*(?:please)?\W*$/i.exec(cmd) : null;
   if (about_board) { const w = about_board[1].toLowerCase(); if (w === 'open' || w === 'show') openBoard(); else if (w === 'close' || w === 'hide') board.close(); else if (board.win) { board.mine = 0; board.win.tell('wipe'); } does('hop'); tellAll(); return; }
@@ -315,59 +330,92 @@ async function ask_({ text, screen: seen, files, spoken, after, brief: ofBrief, 
   if (!(files && files.length) && S.accounts && reach && (wantsMail(text) || wantsMail(cmd)) && await showMail(text, spoken)) return; // "open my Gmail"
   if (!(files && files.length) && (wantsList(text) || wantsList(cmd))) { openPanel('past'); return; }
   if (!(files && files.length) && wantsNews(text)) { openPanel('news'); return; }
+  if (!seen && !(files && files.length) && useScreen(cmd)) { drive(text, spoken, true); return; } // "use my screen to ..."
   const tab = !seen && !(files && files.length) && toRidge && !(place && !place.thing) && tabOf(cmd); if (tab && await toTab(tab, spoken)) return; // "go to my Notion tab"
   const far = !seen && !(files && files.length) && remote(cmd); if (far) { handOver([far], { spoken }); return; } // music, volume, a note: the notch does it
+  const prog = !seen && !(files && files.length) && !(place && !place.thing) && appOf(cmd); if (prog && await toApp(prog.name, spoken, prog)) return; // "open Spotify", "switch to Word"
   if (place && !place.thing) { if (place.to) goTo(place.to, spoken); else aside(say('screen', tongue) || place.sorry, spoken); return; }
   const good = (Array.isArray(files) ? files : []).slice(0, 4).filter((f) => f && typeof f.data === 'string' && f.data.length < 28e6 && (KINDS.includes(f.type) || f.type === 'application/pdf' || f.type === 'text/plain'));
   const texts = good.filter((f) => f.type === 'text/plain').map((f) => ({ name: String(f.name).slice(0, 80), text: Buffer.from(f.data, 'base64').toString('utf8').slice(0, 200000) }));
-  quiet();
+  quiet(); ahead(text); if (loudlyFor(spoken)) speaker.ready();
   const pics = good.filter((f) => f.type.startsWith('image/')).map((f) => ({ type: f.type, data: f.data })), pdfs = good.filter((f) => f.type === 'application/pdf').map((f) => ({ name: String(f.name).slice(0, 80), data: f.data }));
   let shot = null;
   if (seen || (place && place.thing) || (!good.length && eye.means(text) && !nearMe(text))) {
-    seenOn = float.display.bounds;
-    looking = Date.now(); brain.warm(); tellAll(); does('peek');
-    try { shot = await eye.look(float.display, own_()); }
+    seenOn = { ...float.display.bounds };
+    looking = Date.now(); tellAll(); does('peek');
+    try { shot = await eye.look(float.display, own_()); Object.assign(seenOn, { pic: shot.size, data: shot.data, source: shot.source }); }
     catch (e) { looking = false; brain.chat.msgs.push({ role: 'error', text: `Your screen could not be read, so nothing was sent. ${e.message || ''}`.trim() }); tellAll(); return; }
     looking = false;
   }
   early_(text);
-  if (shot) pics.unshift({ type: shot.type, data: shot.data });
+  if (shot) pics.unshift({ type: shot.type, data: shot.data, size: shot.size });
   if (panel.open) does('gulp', toBox());
-  if (loudlyFor(spoken)) speaker.ready();
   let drawn = false; // you drew on the board since the last question: it sees that too
   if (board.open && board.mine && board.mine !== board.told) { try { pics.push({ type: 'image/jpeg', data: await board.picture() }); drawn = true; board.told = board.mine; } catch (e) { log(e); } }
-  todo = []; did = went = 0; raw = ''; sentence = '';
-  await lookTimers(); if (brain.busy) return;
-  let mine = ''; // your list goes along only when this is about things to do
-  let brief = ''; paper = null; // and your morning brief while you have it open, or when you ask about it
-  const today_ = todayish(text), listOn = panel.open && view === 'brief'; lit = 0;
-  if (toRidge && ((ridge && ridge.front && ridge.brief) || listOn || ofBrief || today_ || briefish(text))) { const r = await getBrief(); if (r && (listOn || ofBrief || !today_ || briefish(text) || r.day === r.today)) { paper = r; brief = briefStory(r); if (loudlyFor(spoken) && (today_ || briefish(text)) && !listOn) await openPanel('brief', { quiet: true }); } else if (briefish(text)) brief = 'It could not be read: Ridge isn’t running, or there is no brief yet. Say so in a few words.'; if (brain.busy) return; }
-  let easel = ''; easelNow = false; // and the easel you have open
-  if (toRidge && (onEasel() || easelish(text))) { const r = await toRidge.ask({ do: 'easel' }, 1500); if (r && r.ok && typeof r.board === 'string') { const is = JSON.stringify([brain.chat.id, r.title, r.board]); easelNow = true; easel = easelStory(r, is === easelWas && !!brain.proc); easelWas = is; } else if (easelish(text)) easel = 'You can’t see one now: no easel is in front in Ridge, or Ridge has to be closed and opened once before you can. If they want something on one, say that in a few words.'; if (brain.busy) return; }
-  const back = backish(text), past = back || !brain.chat.msgs.length ? pastStory(store.chats, brain.chat.id, back) : ''; // your earlier chats: all of the last ones when you ask about them, otherwise a line
-  const first = paper && !brain.chat.msgs.length; // you begin to talk about your day: then everything about it comes along
-  let day = ''; // and your calendar only when it is about your day
-  if (S.calendar && friends.notch && (first || dayish(text, !!brain.last && !!brain.last.day))) { const r = await notch.ask({ do: 'day' }, 900); day = r && r.ok ? dayStory(r.events) : dayish(text) ? 'It could not be read now. Say so in a few words.' : ''; if (brain.busy) return; }
-  if (tasks.on && (day || first || taskish([text, ...brain.chat.msgs.slice(-2).map((m) => m.text)].join('\n')))) { if (tasks.old) { looking = Date.now(); listing = true; tellAll(); await Promise.race([tasks.load(), wait(15000)]); looking = listing = false; } if (tasks.at) mine = tasks.story(); if (brain.busy) return; }
-  let mails = '', listed = panel.open && view === 'mail'; if (post && Date.now() - post.at < 10 * 60000 && (ofMail || (listed && !/\bnew(?:er)? (?:e-?)?mails?\b|\bagain\b/i.test(text)))) mails = mailStory(post.rows); // you talk about the list that is there
-  else if (S.accounts && reach && !good.length && !shot && mailish(text)) { looking = Date.now(); into = 'Looking in Gmail'; telling = telling || !panel.open; tellAll(); does('peek'); brain.warm(); const rows = await Promise.race([reach.newest(text.slice(0, 600)), wait(9000)]); const stopped = !into; into = ''; looking = false; if (brain.busy || stopped) return tellAll(); if (rows) { post = { rows, at: Date.now() }; mails = mailStory(rows); if (loudlyFor(spoken) && !listed) { await openPanel('mail', { quiet: true }); listed = true; } else tellPanel(); } }
-  brain.ask({ text, pics, pdfs, texts, spoken: !!spoken, drawn, after: !!after, tasks: mine, day, brief, easel, past, mails, listed: listed && loudlyFor(spoken), seen: !!shot, thumb: shot ? shot.thumb : '', files: good.map((f) => String(f.name || 'Picture').slice(0, 80)) });
+  wipeInk(); stale = false; todo = []; did = went = 0; raw = ''; sentence = '';
+  let listed = panel.open && view === 'mail', mails = '', mail = null; // the mails: the list that is there when you talk about it, otherwise a new search
+  if (post && Date.now() - post.at < 10 * 60000 && (ofMail || (listed && !/\bnew(?:er)? (?:e-?)?mails?\b|\bagain\b/i.test(text)))) mails = mailStory(post.rows);
+  else if (S.accounts && reach && !good.length && !shot && mailish(text)) { looking = Date.now(); into = MAILS; telling = telling || !panel.open; tellAll(); does('peek'); if (loudlyFor(spoken)) meanwhile(sayIn('Gmail', tongue)); mail = Promise.race([reach.newest(text.slice(0, 600)), wait(9000)]); }
+  const yours = await gather(text, { spoken, ofBrief }); if (brain.busy) return;
+  if (mail) {
+    const rows = await mail, stopped = !into; into = ''; looking = false; if (brain.busy || stopped) return tellAll();
+    if (rows) { post = { rows, at: Date.now() }; mails = mailStory(rows); if (loudlyFor(spoken) && !listed) { await openPanel('mail', { quiet: true }); listed = true; } else tellPanel(); }
+  }
+  brain.ask({ text, pics, pdfs, texts, spoken: !!spoken, drawn, after: !!after, ...yours, mails, listed: listed && loudlyFor(spoken), seen: !!shot, thumb: shot ? shot.thumb : '', files: good.map((f) => String(f.name || 'Picture').slice(0, 80)) });
+}
+// While you are still talking or typing: what your question is going to need, begun already. Each of these does nothing when it is
+// there, so this may run with every word. What it costs is small, and it saves the seconds that you would wait afterwards.
+function ahead(text) {
+  brain.warm();
+  if (appOf(text)) hands.warm();
+  const account = S.accounts && reach && accountIn(text); if (account) reach.ready(account);
+  if (tasks.on && (taskish(text) || dayish(text))) tasks.load();
+}
+// Everything of yours that goes along with a question, and only what it is about. All of it at the same time: the slowest one is the
+// wait, not the sum. The brief comes first, for it decides on the rest: do you begin to talk about your day, then all of it comes along.
+async function gather(text, { spoken, ofBrief }) {
+  const { msgs } = brain.chat, before = !msgs.length, today_ = todayish(text), listOn = panel.open && view === 'brief'; let brief = '';
+  paper = null; easelNow = false; lit = 0;
+  if (toRidge && ((ridge && ridge.front && ridge.brief) || listOn || ofBrief || today_ || briefish(text))) {
+    const r = await getBrief();
+    if (r && (listOn || ofBrief || !today_ || briefish(text) || r.day === r.today)) { paper = r; brief = briefStory(r); if (loudlyFor(spoken) && (today_ || briefish(text)) && !listOn) await openPanel('brief', { quiet: true }); }
+    else if (briefish(text)) brief = 'It could not be read: Ridge isn’t running, or there is no brief yet. Say so in a few words.';
+  }
+  const first = paper && before, ofDay = S.calendar && friends.notch && (first || dayish(text, !!brain.last && !!brain.last.day));
+  const ofList = tasks.on && (ofDay || first || taskish([text, ...msgs.slice(-2).map((m) => m.text)].join('\n'))), reads = ofList && tasks.old;
+  if (reads) { looking = Date.now(); listing = true; tellAll(); }
+  const [easel, day] = await Promise.all([
+    toRidge && (onEasel() || easelish(text)) ? ofEasel(text) : '',
+    ofDay ? notch.ask({ do: 'day' }, 900).then((r) => (r && r.ok ? dayStory(r.events) : dayish(text) ? 'It could not be read now. Say so in a few words.' : '')) : '',
+    ofList ? tasks.ready() : null, lookTimers(),
+  ]);
+  if (reads) { listing = false; looking = into ? looking : false; } // it may still be busy with your mail
+  const back = backish(text); // your earlier chats: all of the last ones when you ask about them, otherwise a line
+  return { brief, easel, day, tasks: ofList && tasks.at ? tasks.story() : '', past: back || before ? pastStory(store.chats, brain.chat.id, back) : '' };
+}
+// The easel you have open in Ridge.
+async function ofEasel(text) {
+  const r = await toRidge.ask({ do: 'easel' }, 1500);
+  if (!r || !r.ok || typeof r.board !== 'string') return easelish(text) ? 'You can’t see one now: no easel is in front in Ridge, or Ridge has to be closed and opened once before you can. If they want something on one, say that in a few words.' : '';
+  const is = JSON.stringify([brain.chat.id, r.title, r.board]), same = is === easelWas && !!brain.proc; easelNow = true; easelWas = is; return easelStory(r, same);
 }
 // What the brain says happened.
 let raw = ''; // the answer with its marks still in it
-function told(what, more) {
+function told(what, extra) {
   if (!float) return;
   if (what === 'draft' || what === 'chat') raw = brain.draft || raw;
   if (what === 'draft') return tellDraft();
   if (what === 'chat') return tellAll();
-  if (what === 'look') { looking = Date.now(); tellAll(); does('peek'); seenOn = float.display.bounds; eye.look(float.display, own_()).then((shot) => { looking = false; brain.see({ type: shot.type, data: shot.data }, shot.thumb); }, (e) => { looking = false; brain.end(); brain.fail(`Your screen could not be read. ${e.message || ''}`.trim()); }); return; }
-  if (what === 'reach') return lookInto(more);
+  if (what === 'look') { looking = Date.now(); tellAll(); does('peek'); const on = seenOn = { ...float.display.bounds }; eye.look(float.display, own_()).then((shot) => { looking = false; Object.assign(on, { pic: shot.size, data: shot.data, source: shot.source }); brain.see({ type: shot.type, data: shot.data, size: shot.size }, shot.thumb); }, (e) => { looking = false; brain.end(); brain.fail(`Your screen could not be read. ${e.message || ''}`.trim()); }); return; }
+  if (what === 'soon') { if (S.accounts && reach && !isPlaces(extra) && !isFiles(extra)) reach.ready(extra); return; } // it is still writing what it wants there: connect already
+  if (what === 'reach') return lookInto(extra);
   if (into) { into = ''; looking = false; reach.stop(); } // stopped while it was looking something up
   wake(); rest(); lastAt = Date.now();
   if (what === 'nothing') { voice.by = 'key'; quiet(); if (!voice.on) earRest(); if (!panel.open) { telling = false; words.close(); } tellAll(); return; } // that wasn't meant for Blob
   store.keep(brain.chat);
   if (what !== 'stopped') does(what === 'answered' ? 'joy' : 'sorry'); if (what === 'failed') fx('oops');
   const last = brain.chat.msgs[brain.chat.msgs.length - 1];
+  if (what === 'failed' && last && /isn’t (installed on this PC|signed in)/.test(last.text)) openSetup();
   if (what !== 'stopped' && !panel.open) { unread = !(what === 'answered' && loudly()); telling = true; tellAll(); }
   if (what === 'answered' && last) {
     voice.taken = 0;
@@ -375,10 +423,14 @@ function told(what, more) {
     const read = brain.last && brain.last.reached, notes_ = read && last.remotes ? last.remotes.filter((r) => r.do === 'note') : []; // it has read something of yours: then nothing is written down without a yes
     if (last.jobs && !read) jobs(last.jobs);
     if (last.tab) toTab(last.tab);
+    const q_ = brain.last || {}, foreign = !!(read || q_.web || q_.seen || q_.thumb || q_.brief || q_.mails || q_.easel || [q_.pics, q_.pdfs, q_.texts].some((l) => l && l.length)), tellHow = !!(brain.last && brain.last.spoken); // it has read something somebody else wrote
+    if (last.app && !foreign) toApp(last.app, tellHow);
     if (last.remotes) { const now_ = last.remotes.filter((r) => !notes_.includes(r)); if (now_.length) handOver(now_); }
     const news_ = last.brief && paper ? changesIn(raw || '', paper.items) : []; if (news_.length && !read) changeBrief(news_);
     const gave = `${brain.chat.msgs.filter((m) => m.role === 'user').map((m) => m.text).join('\n')}`, drawn_ = last.easel && easelNow ? easelIn(raw || '', (u) => brain.found.has(u.replace(/\/+$/, '')) || gave.includes(u.replace(/\/+$/, ''))) : []; if (drawn_.length && !read) changeEasel(drawn_);
-    const next = last.does ? () => { more_ = last.does.slice(1); return work(last.does[0]); } : news_.length && read ? () => offer({ text: 'Change your brief', detail: inShort(news_), go: () => changeBrief(news_) }) : drawn_.length && read ? () => offer({ text: 'Change your easel', detail: easelShort(drawn_), go: () => changeEasel(drawn_) }) : read && last.jobs ? () => offer({ text: 'Put this on your to-do list', detail: last.jobs.map((j) => j.title || `Tick off number ${j.done}`).join('\n'), go: async () => { await jobs(last.jobs); } }) : notes_.length ? () => offer({ text: 'Write this in your notes', detail: notes_.map((n) => n.text).join('\n'), go: async () => { await handOver(notes_, { spoken: false }); } }) : null;
+    if (S.helpers && crew && last.helpers) { if (foreign) lay(last.helpers.map((h) => ({ ...h, what: h.task.replace(/\s+/g, ' ').slice(0, 150) }))); else for (const h of last.helpers) sendOff(h); } // it has read something somebody else wrote: then you say first that it may go
+    if (S.helpers && crew && last.could) lay(last.could);
+    const next = last.make ? () => toClaude(last.make) : last.hands ? () => (foreign ? offer({ text: 'Do this on your screen', detail: last.hands, settle: (yes) => { if (yes) drive(last.hands, tellHow); } }) : drive(last.hands, tellHow)) : last.does ? () => { more_ = last.does.slice(1); return work(last.does[0]); } : news_.length && read ? () => offer({ text: 'Change your brief', detail: inShort(news_), go: () => changeBrief(news_) }) : drawn_.length && read ? () => offer({ text: 'Change your easel', detail: easelShort(drawn_), go: () => changeEasel(drawn_) }) : read && last.jobs ? () => offer({ text: 'Put this on your to-do list', detail: last.jobs.map((j) => j.title || `Tick off number ${j.done}`).join('\n'), go: async () => { await jobs(last.jobs); } }) : notes_.length ? () => offer({ text: 'Write this in your notes', detail: notes_.map((n) => n.text).join('\n'), go: async () => { await handOver(notes_, { spoken: false }); } }) : null;
     if (loudly()) { then = next; aloud(raw || last.text, true); } else { marks(raw, true); if (next) next(); else if (voice.by !== 'key') more(); }
   } else if (what !== 'answered') { // it didn't work: it says so once, and then it is done listening. Otherwise every sound in the room would be the next question
     const byName = voice.by !== 'key'; quiet(); voice.by = 'key'; then = null; if (!voice.on) earRest();
@@ -452,6 +504,7 @@ const nice = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.leng
 const NOFILES = () => Promise.reject(new Error('Your files are off in the settings.')), atWork = (name) => (isPlaces(name) ? { look: (n, what) => showPlaces(what), plan: () => Promise.reject(new Error('A map can’t be changed.')) } : !isFiles(name) ? reach : S.files && files ? files : { look: NOFILES, plan: NOFILES, carry: NOFILES }), titled = (name) => (isPlaces(name) ? 'the map' : isFiles(name) ? 'your files' : reach.called(name) || name);
 async function lookInto(list) {
   const q = brain.last; into = `Looking ${list.every((r) => isPlaces(r.name)) ? 'on' : 'in'} ${nice([...new Set(list.map((r) => titled(r.name)))])}`; looking = Date.now(); tellAll(); does('peek');
+  if (loudly()) meanwhile(list.length > 1 ? say('check', tongue) : isPlaces(list[0].name) ? say('map', tongue) : isFiles(list[0].name) ? say('files', tongue) : sayIn(titled(list[0].name), tongue));
   const found = await Promise.all(list.map((r) => atWork(r.name).look(r.name, r.what).then((text) => ({ name: isPlaces(r.name) ? 'Places' : isFiles(r.name) ? 'Files' : reach.called(r.name), text }), (e) => ({ name: r.name.replace(/["<>]/g, ''), text: `This could not be looked up. ${e.message} Tell them that in a few words.` }))));
   if (brain.last !== q || !brain.busy || !into) return; into = ''; looking = false; brain.given(found);
 }
@@ -464,19 +517,19 @@ async function work(job) { // first only what exactly will be done
 }
 function oh(text, spoken) { brain.chat.msgs.push({ role: 'error', text }); store.keep(brain.chat); does('sorry'); fx('oops'); voice.by = 'key'; telling = !panel.open; tellAll(); if (spoken && S.aloud !== 'off') { speaker.fresh(); talking = 'aside'; speaker.say(text); tellFloat(); } }
 function offer(o, spoken = !!brain.last && brain.last.spoken) {
-  const id = Date.now().toString(36), mail = o.calls ? paperOf(o) : null; pending = { ...o, id, spoken }; brain.chat.msgs.push({ role: 'ask', id, text: o.text, detail: o.detail, ...(o.word ? { word: o.word } : null), ...(mail ? { mail } : null) }); store.keep(brain.chat); does('hop'); telling = !panel.open; if (panel.open && LISTS.includes(view)) view = 'chat'; tellAll(); // what it is going to do has to be in sight, with its buttons
+  const id = Date.now().toString(36), mail = o.calls ? paperOf(o) : null; if (mail && post) { const r = post.rows.find((x) => x.from && String(mail.to || '').includes(x.from)); if (r && r.name) mail.who = r.name; } pending = { ...o, id, spoken }; brain.chat.msgs.push({ role: 'ask', id, text: o.text, detail: o.detail, ...(o.word ? { word: o.word } : null), ...(mail ? { mail } : null) }); store.keep(brain.chat); does('hop'); telling = !panel.open; if (panel.open && LISTS.includes(view)) view = 'chat'; tellAll(); // what it is going to do has to be in sight, with its buttons
   if (spoken && S.aloud !== 'off') { sentence = ''; speaker.fresh(); talking = 'answer'; speaker.say(o.word ? say(o.word, tongue) : tongue === 'fr' ? say('offer', tongue) : `${o.text}? Say yes, and I’ll do it.`); tellFloat(); } if (!panel.open && (!spoken || o.word)) openPanel('chat', { quiet: true });
 }
 const changedMail = () => { const m = pending && brain.chat.msgs.find((x) => x.id === pending.id); return m && m.mail && m.mail.mine ? ` They had changed the mail by hand to: ${m.mail.body.replace(/<\/?happened>/gi, '').slice(0, 4000)}` : ''; };
 const mark = (how, more) => { const m = pending && brain.chat.msgs.find((x) => x.id === pending.id); if (m) Object.assign(m, { how, ...more }); };
-function drop() { mark('no'); pending = null; more_ = []; tellAll(); }
+function drop() { const p = pending; mark('no'); pending = null; more_ = []; tellAll(); if (p && p.settle) p.settle(false); }
 // You write in the mail that is waiting: that is what goes out, also when you say "send it".
 function rewriteMail(o) {
   const m = pending && o && o.id === pending.id && brain.chat.msgs.find((x) => x.id === o.id); if (!m || !m.mail || !pending.calls) return;
   rewrite(pending.calls[0], o); for (const k of ['to', 'subject', 'body']) if (typeof o[k] === 'string') m.mail[k] = o[k]; m.mail.mine = true;
 }
 async function agree(yes, draft) {
-  const p = pending; if (!p) return;
+  const p = pending; if (!p) return; if (p.settle) { if (!yes) return drop(); mark('done'); pending = null; tellAll(); return p.settle(true); } // it was waiting for this
   const card = brain.chat.msgs.find((x) => x.id === p.id); if (yes && card && card.mail && p.calls) {
     if (draft && p.calls[0].tool !== 'create_draft') { toDraft(p.calls[0]); Object.assign(p, { word: '', text: 'Saved as a draft in Gmail' }); card.mail.kind = 'draft'; delete card.word; }
     const no = card.mail.mine && mail(JSON.parse(JSON.stringify(p.calls[0].input))); if (no) { brain.chat.msgs.push({ role: 'error', text: no }); does('sorry'); tellAll(); return; } // an address that isn't one, or no words: it stays there to change
@@ -493,6 +546,56 @@ async function jobs(list) {
   clock.take(list.filter((j) => j.due && j.timed && j.due > new Date()).map((j) => ({ in: Math.round((j.due - Date.now()) / 1000), text: j.title })));
   try { await tasks.work(brain.last && brain.last.tasks ? list : list.filter((j) => !j.done)); } catch (e) { if (e.off) tasks.on = false; oops(`That isn’t in Todoist yet. ${e.message}`); }
 }
+// --- Helpers, and what it suggests (crew.js, nudge.js) ------------------------------------------------------
+let crew = null, plate = null, chips = [], back_ = [], had = {}, crewSoon = 0; // plate: the cards that wait for your yes; chips: what the buttons in the bubble do; back_: helpers that are done and you don't know it yet
+const sendOff = ({ name, task, from = [], tabs = false, makes = '' }) => crew.send({ name, task, tabs, makes, from: S.accounts && reach ? [...new Set(from.map((n) => reach.called(n)).filter(Boolean))] : [] });
+// A bubble with something to press under it. list: [{ text, ask } or { text, go }]
+function bubble(text, list, ms) { if (board.open) return murmur(text); chips = list; telling = false; words.show([{ id: `b${Date.now()}`, who: 'blob', text }, { id: `c${Date.now()}`, who: 'chips', list: list.map((c) => c.text) }], { dark: dark(), for_: ms || 9000 + text.length * 60 }); }
+function chip(i) { const c = chips[i]; if (!c) return; chips = []; words.close(); if (c.go) return c.go(); voice.by = 'key'; telling = true; ask({ text: c.ask }); }
+const calmNow = () => !(asleep || hidden || inside || locked || panel.open || words.open || menu.open || voice.on || talking || brain.busy || looking || float.walks || filled()) && powerMonitor.getSystemIdleTime() < 90;
+function crewTold(h, what) {
+  if (!crewSoon) crewSoon = setTimeout(() => { crewSoon = 0; notch.ask({ do: 'helpers', list: crew.short() }); if (menu.open) menu.win.tell('mates', { mates: crew.short() }); if (panel.open && (view === 'crew' || view === 'chat')) tellPanel(); }, 350);
+  if (what === 'step') return; brain.news.push(what === 'done' ? `An agent is done with “${h.name}”. What came out of it: ${h.text.slice(0, 2500).replace(/<\/?happened>/gi, '')}` : `The agent for “${h.name}” didn’t manage it: ${h.why}`);
+  setTimeout(() => notch.ask({ do: 'helpers', list: crew.short() }), 21000); back_.push(h.id); tellBack();
+}
+function tellBack() { // it is done: you hear it when you have a moment
+  if (!back_.length) return; if (panel.open && view === 'crew') { back_ = []; fx('pop'); return; } if (menu.open || (!calmNow() && !TEST)) return void setTimeout(tellBack, menu.open ? 3000 : 15000); // in his menu you see it already
+  const list = back_.splice(0).map((id) => crew.find(id)).filter(Boolean); if (!list.length) return; const h = list[0]; does(h.state === 'done' ? 'joy' : 'sorry'); fx('pop');
+  bubble(list.length > 1 ? `${list.length} agents are done: ${nice(list.map((x) => x.name))}.` : h.state === 'done' ? `${h.name}: ${headline(h.text)}` : `${h.name}: that didn’t work. ${h.why}`, [...(list.length === 1 && h.file ? [{ text: 'Open it', go: () => openFile(h) }] : []), { text: 'Show me', go: () => openPanel('crew', { open: h.id }) }], 16000);
+}
+// What is open in Ridge: titles and addresses, without what stands behind a ? (that can hold something private). Not your own machine either.
+async function openTabs() {
+  const r = toRidge ? await toRidge.ask({ do: 'tabs' }, 1500) : null; if (!r || !r.ok || !Array.isArray(r.tabs)) return null; const out = new Map();
+  for (const t of r.tabs) { try { const u = new URL(t.url); if (!/^https?:$/.test(u.protocol) || /^(?:localhost|127\.|10\.|192\.168\.|\[)/.test(u.hostname)) continue; const url = (u.origin + u.pathname).slice(0, 200); if (!out.has(url)) out.set(url, { title: String(t.title || u.hostname).replace(/[<>\s]+/g, ' ').trim().slice(0, 100), url }); } catch {} } return [...out.values()].slice(0, 30);
+}
+// A helper's page as a file in Documents\Blob. A PDF is printed out of a window nobody sees, in which nothing can run.
+async function makePage(p) {
+  const dir = TEST ? process.env.OUT || os.tmpdir() : path.join(app.getPath('documents'), 'Blob'), end = p.kind === 'pdf' ? '.pdf' : '.docx', name = fileName(p.title); fs.mkdirSync(dir, { recursive: true });
+  let to = path.join(dir, name + end); for (let n = 2; fs.existsSync(to); n++) to = path.join(dir, `${name} ${n}${end}`); const src = path.join(app.getPath('temp'), `blob-page-${Date.now()}.html`); fs.writeFileSync(src, pageHtml(p));
+  const w = new BrowserWindow({ show: false, width: 794, height: 1123, webPreferences: { offscreen: true, javascript: false, sandbox: true, partition: 'page' } });
+  try {
+    await w.loadFile(src); await wait(350); const pic = await w.webContents.capturePage(), thumb = `data:image/jpeg;base64,${pic.resize({ width: 330, quality: 'best' }).toJPEG(84).toString('base64')}`; let pages = 0;
+    if (p.kind === 'pdf') { const foot = '<div style="width:100%;padding:0 20mm;font:8px Inter,Segoe UI,sans-serif;color:#8a8b93;text-align:right"><span class="pageNumber"></span> / <span class="totalPages"></span></div>', pdf = await w.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: '<i></i>', footerTemplate: foot }); pages = pagesIn(pdf); fs.writeFileSync(to, pdf); } else fs.writeFileSync(to, wordOf(p));
+    return { path: to, name: path.basename(to), kind: p.kind, pages, thumb };
+  } finally { w.destroy(); fs.rm(src, () => {}); }
+}
+const openFile = (h, folder) => { const f = h && h.file; if (!f || !fs.existsSync(f.path)) return aside('That file isn’t there anymore.'); if (TEST) return void console.log('OPENS', path.basename(f.path), !!folder); if (folder) shell.showItemInFolder(f.path); else shell.openPath(f.path); };
+function lay(cards) { // the cards: what it could take off your hands
+  const id = Date.now().toString(36); plate = { id, cards }; brain.chat.msgs.push({ role: 'plate', id, cards: cards.map(({ name, what }) => ({ name, what })) }); store.keep(brain.chat); does('hop'); if (!panel.open) openPanel('chat', { quiet: true }); else { view = 'chat'; tellAll(); }
+}
+function take(list, spoken) {
+  const p = plate, m = p && brain.chat.msgs.find((x) => x.id === p.id); if (!m) return; for (const i of list) if (p.cards[i] && !m.cards[i].helper) m.cards[i].helper = sendOff(p.cards[i]).id;
+  if (!list.length || m.cards.every((c) => c.helper)) { m.how = list.length ? 'all' : 'no'; plate = null; } store.keep(brain.chat); does('hop'); fx('pop'); tellAll(); brain.news.push(list.length ? `They took these from your cards, and helpers are working on them: ${list.map((i) => p.cards[i].name).join('; ')}.` : 'They didn’t want the things on your cards now.');
+  if (spoken) aside(tongue === 'fr' ? (list.length ? 'C’est parti.' : 'D’accord, pas maintenant.') : list.length ? (list.length > 1 ? 'On it, all of them.' : 'On it.') : 'Okay, not now.', true);
+}
+function talkOf(h) { quiet(); brain.fresh(); brain.chat.title = h.name; brain.chat.msgs.push({ role: 'user', text: h.task.slice(0, 1200) }, { role: 'claude', text: h.text, by: 'An agent' }); store.keep(brain.chat); view = 'chat'; tellAll(); }
+async function showPlate() { const b = await getBrief(true), cards = b ? plateOf(b, S.accounts && reach ? ['Gmail', 'Google Calendar', 'Notion'].filter((n) => reach.names.includes(n)) : []) : []; if (!cards.length) return aside('It isn’t there any more.'); brain.fresh(); lay(cards); }
+async function suggest() {
+  if (!S.suggest || TEST || !calmNow()) return; const now = new Date(), h = now.getHours(), r = S.calendar && friends.notch ? await notch.ask({ do: 'day' }, 900) : null, b = S.helpers && friends.ridge && h >= 7 && h < 15 && !Object.keys(had).some((k) => k === `plate ${isoDay(now)}`) ? await getBrief() : null;
+  const n = nudge({ now, events: r && r.ok && Array.isArray(r.events) ? r.events : [], tasks: tasks.on ? tasks.list.filter((t) => t.due && !tasks.going.has(t.id)).map((t) => ({ id: t.id, title: t.title, day: isoDay(t.due) })) : [], brief: b, had, helpers: S.helpers }); if (!n || !calmNow()) return;
+  had = keepHad({ ...had, [n.id]: Date.now() }); store.write('suggested.json', had); said_ = Date.now(); does('hop'); bubble(n.text, n.chips.map((c) => ({ text: c.text, ask: c.ask, ...(c.do === 'plate' ? { go: showPlate } : null) })), 20000);
+}
+const isoDay = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const LIST = /^\W*(?:(?:hey|ok|okay)\W+)?(?:blob\W+)?(?:please\s+)?(?:open|show(?:\s+me)?|see)\s+(?:the\s+|my\s+)?(?:to-?\s?dos?|tasks|todoist)(?:\s+list)?\W*(?:please)?\W*$/i;
 function openTodo() { tasks.load(); openPanel('todo'); }
 
@@ -503,6 +606,50 @@ async function toTab(what, spoken) {
   const on = !!spoken && voice.by !== 'key'; // "next tab", "next tab": your hands are busy, so it listens on
   if (ok) { does('hop'); fx('pop'); telling = false; tellAll(); if (on) setTimeout(() => { if (!voice.on && !talking && !brain.busy) more(); }, 300); } else { does('sorry'); fx('oops'); onward = on; aside(say(r ? 'notab' : 'noridge', tongue), spoken); }
   return true;
+}
+
+// --- Making something -------------------------------------------------------------------------------------------
+// Slides, a document, a 3D model: Claude's own app makes it. It opens with the whole request filled in, and you press Enter (make.js).
+async function toClaude(job) {
+  const h = handOff(job, TEST || !!app.getApplicationNameForProtocol('claude://')); if (h.copy) copied.writeText(h.copy);
+  try { if (!TEST) await shell.openExternal(h.open); } catch (e) { log(e); return oh('Claude didn’t open. Is its app on this PC?', !!brain.last && brain.last.spoken); }
+  brain.chat.msgs.push({ role: 'ask', id: Date.now().toString(36), text: h.name, detail: job.what, how: 'claude', link: h.open, ...(h.copy ? { copied: true } : null) }); store.keep(brain.chat);
+  brain.news.push(`Claude’s own app is open with your request for it (${h.name}) ${h.copy ? 'on their clipboard: they still have to paste it there and press Enter' : 'filled in: they still have to press Enter there'}. You can’t see what it makes, or whether it is ready.`);
+  does('joy'); fx('pop'); await closePanel(); telling = true; tellAll(); if (h.copy) aside(say('paste', tongue), !!brain.last && brain.last.spoken);
+}
+
+// --- Your programs, and its hands -----------------------------------------------------------------------------
+// To a window that is open, or a program that isn't. false: there is nothing by that name, so it was a question after all.
+const hands = new Hands({ real: !TEST, log }), apps = new Apps({ hands }), frame = new Frame(); let driver = null;
+async function toApp(name, spoken, { there } = {}) {
+  const sure = there === undefined, r = await apps.open(name, { there }).catch((e) => (log(e), null)); if (!r) { if (sure) { does('sorry'); aside(say('noapp', tongue), spoken); } return false; }
+  const on = !!spoken && voice.by !== 'key'; does('hop'); fx('pop'); telling = false; tellAll(); if (r.how === 'open') murmur(`${say('opening', tongue)} ${r.name}`); if (on && !sure) setTimeout(() => { if (!voice.on && !talking && !brain.busy) more(); }, 300); return true;
+}
+// Computer use: driver.js does the work and holds the brakes. Here is what you see and hear of it.
+async function drive(task, spoken, yours) { // yours: your own words, that didn't go past Claude first
+  if (!S.hands) return aside(say('nohands', tongue), spoken); if (driver.on || looking || brain.busy) return; const chat = brain.chat;
+  if (yours) { chat.msgs.push({ role: 'user', text: task }); if (!chat.title) chat.title = task.slice(0, 60); }
+  menu.close(); if (board.open) board.close(); if (panel.open) await closePanel(); driver.spoken = !!spoken; const said = voice.by, busy = (line) => { looking = Date.now(); into = line; telling = true; tellAll(); }; driver.busy = busy; busy(tongue === 'fr' ? 'Je regarde ton écran' : 'Looking at your screen'); does('peek'); driver.esc(true); let r = null, bad = null;
+  try { r = await driver.go(task, { model: S.model === 'best' ? 'opus' : 'sonnet' }); } catch (e) { bad = e; if (!e.stopped) log(e); }
+  frame.hide(); globalShortcut.unregister('Escape'); looking = false; into = ''; if (pending && pending.settle) drop(); voice.by = said; const text = bad ? bad.message : r.say;
+  brain.news.push(`On their screen you were asked to do this: “${task.slice(0, 400)}”. ${bad ? `It was stopped halfway: ${text}` : r.ok ? `That is done. You said: “${text}”` : `It did not get to the end. You said: “${text}”`}`);
+  chat.msgs.push({ role: bad && !bad.stopped ? 'error' : 'claude', text }); store.keep(chat); does(r && r.ok ? 'joy' : bad && bad.stopped ? 'hop' : 'sorry'); fx(r && r.ok ? 'pop' : 'oops'); telling = !panel.open; unread = !panel.open && !spoken; tellAll();
+  if (spoken && S.aloud !== 'off' && !(bad && bad.stopped)) { speaker.fresh(); talking = 'aside'; onward = voice.by !== 'key'; speaker.say(text); tellFloat(); } else voice.by = 'key';
+}
+// A picture for the driver, of the screen where the window in front is, and how its dots become the real ones.
+async function sight(part, long) {
+  if (!part || !driver.display) { const f = await hands.ask({ do: 'front' }), w = f && f.front && f.front.w > 0 && !/^blob$/i.test(f.front.exe) ? f.front : null; driver.display = w ? screen.getDisplayMatching(screen.screenToDipRect(null, { x: w.x, y: w.y, width: w.w, height: w.h })) : driver.display || float.display; }
+  const d = driver.display, o = screen.dipToScreenPoint({ x: d.bounds.x, y: d.bounds.y }), real = { width: d.size.width * d.scaleFactor, height: d.size.height * d.scaleFactor };
+  frame.show(d, S.color === 'custom' ? S.custom : BLOB_COLORS[S.color] || BLOB_COLORS.blue, dark());
+  const shot = await eye.look(d, own_(), part ? { x: part.x * d.size.width, y: part.y * d.size.height, width: part.w * d.size.width, height: part.h * d.size.height } : undefined, long);
+  return { ...shot, at: (x, y) => ({ x: Math.round(o.x + Math.max(0, Math.min(1, x / shot.size.width)) * (real.width - 1)), y: Math.round(o.y + Math.max(0, Math.min(1, y / shot.size.height)) * (real.height - 1)) }) };
+}
+function makeDriver(run) {
+  return new Driver({ hands, run, see: sight, open: (name) => apps.open(name), tell: (line) => driver.busy(line),
+    cursor: () => { const c = screen.dipToScreenPoint(screen.getCursorScreenPoint()); return [c.x, c.y]; },
+    apart: (on) => { for (const w of [float.win, panel.win, board.win]) if (w && !w.isDestroyed()) w.setIgnoreMouseEvents(on); },
+    esc: (on) => { if (!on) globalShortcut.unregister('Escape'); else if (!globalShortcut.isRegistered('Escape')) globalShortcut.register('Escape', () => driver.stop()); },
+    confirm: (text, detail) => new Promise((yes) => { looking = false; into = ''; offer({ text, detail, settle: async (y) => { if (panel.open) await closePanel(); if (driver.on) driver.busy(tongue === 'fr' ? 'Un instant' : 'One moment'); yes(y); } }, driver.spoken); }) });
 }
 
 // --- Its voice -----------------------------------------------------------------------------------------------
@@ -531,7 +678,7 @@ function tellBrief() { const b = { lit: talking ? lit : 0, line: lineNow(), talk
 let post = null; // { rows, at }
 const mailNow = () => ({ ...(post ? mailPage(post.rows) : { none: true }), lit: talking ? lit : 0, line: lineNow(), talks: !!(talking || voice.on || brain.busy) });
 async function showMail(text = 'new mail', spoken = false) {
-  quiet(); lit = 0; trouble = ''; briefWas = ''; looking = Date.now(); into = 'Looking in Gmail'; telling = !panel.open; does('peek'); tellAll();
+  quiet(); lit = 0; trouble = ''; briefWas = ''; looking = Date.now(); into = MAILS; telling = !panel.open; does('peek'); tellAll(); if (loudlyFor(spoken)) meanwhile(sayIn('Gmail', tongue));
   const rows = await Promise.race([reach.newest(text.slice(0, 600)), wait(12000)]), stopped = !into; into = ''; looking = false; if (stopped || brain.busy) { tellAll(); return true; } if (!rows) { tellAll(); return false; }
   post = { rows, at: Date.now() }; telling = false; if (panel.open && view === 'mail') tellPanel(); else await openPanel('mail', { quiet: spoken });
   const words_ = mailWords(rows, spoken ? tongue : 'en'); brain.news.push(`Their mail is on their screen as a list, and you said: “${words_.replace(/[“”<>{}]/g, '')}”`); if (spoken) { onward = true; aside(words_, true); } return true;
@@ -570,10 +717,15 @@ async function changeEasel(list) {
 }
 
 const loudlyFor = (spoken) => S.aloud === 'always' || (S.aloud === 'talk' && !!spoken), loudly = () => !!brain.last && loudlyFor(brain.last.spoken);
+function speaks(listens) { talking = 'answer'; tellFloat(); if (listens) { ears.listen(); float.win.tell('ear', { to: 'over' }); } } // it goes on listening while it speaks, so that you can cut in
+// Looking something up takes seconds, and a silence sounds as if he hadn't heard you. So he says at once what he is doing. That is not
+// the answer yet (filler): do you go on talking, then your question grows, as if he had said nothing.
+let filler = false;
+function meanwhile(line) { if (!speaker.can || talking || voice.on) return; filler = true; speaks(voice.by !== 'key' || S.aloud === 'talk'); speaker.say(line); }
 function aloud(text, whole) {
   const { text: words, list } = signs(text, whole); todo.list = list; if (!words && !whole) return;
   if (!speaker.can) marks(text, whole);
-  if (!talking) { talking = 'answer'; tellFloat(); if (brain.last && brain.last.spoken) { ears.listen(); float.win.tell('ear', { to: 'over' }); } } // it goes on listening while it speaks, so that you can cut in
+  if (words.trim()) filler = false; if (!talking) speaks(!!brain.last && brain.last.spoken);
   speaker.slow = teaching(text); speaker.follow(speaker.can ? words : words.replace(/[\ue000-\uf8ff]/g, ''), whole);
   if (whole && !speaker.left) spokeAll();
 }
@@ -583,7 +735,7 @@ const upTo = (id) => { while (todo.length && todo[0].before <= id) { const m = t
 function said(what, data, id) { // the voice program says: a piece of sound, or that everything is made
   if (what === 'sign') { todo.push(data); if (!speaker.left && !talking) upTo(Infinity); return; }
   if (what === 'sound') float.win.tell('sound', { data, id });
-  else if (what === 'windows') { float.win.tell('speak', { text: data, lang: speaker.lang, slow: speaker.slow }); talking = ''; } else if (what === 'done' && !brain.busy) spokeAll();
+  else if (what === 'windows') { float.win.tell('speak', { text: data, lang: speaker.lang, slow: speaker.slow }); talking = ''; } else if (what === 'done' && !brain.busy && into !== MAILS) spokeAll();
 }
 let echoWas = '';
 let onward = false; // it did what you said and says so in a word ("Sent."): after that it listens on, as after an answer
@@ -593,7 +745,7 @@ function spoken() { // and now you have heard all of it
   if ((was === 'answer' || (was === 'aside' && onward)) && !voice.on) { onward = false; if (voice.by !== 'key') more(); else { earRest(); rest(); } }
   tellAll();
 }
-function quiet() { for (const m of todo.splice(0)) if (todo.list && todo.list[m.n] && todo.list[m.n].draw) act(todo.list[m.n]); if (speaker) speaker.hush(); if (talking || voice.on) float.win.tell('hush'); if (talking) { talking = ''; if (!voice.on) earRest(); tellAll(); } }
+function quiet() { filler = false; for (const m of todo.splice(0)) if (todo.list && todo.list[m.n] && todo.list[m.n].draw) act(todo.list[m.n]); if (speaker) speaker.hush(); if (talking || voice.on) float.win.tell('hush'); if (talking) { talking = ''; if (!voice.on) earRest(); tellAll(); } }
 // After an answer to something you said it goes on listening, so that you can just reply. Thirty times at most. A television doesn't
 // keep it going: what isn't meant for it ends the talk ({{nothing}}). by: name, chat, or talk (the shortcut, a button).
 function more() { if ((voice.by === 'chat' || S.goOn) && voice.turns < 30 && !locked && !hidden) { voice.turns++; startTalk(false, { again: true }); } else { voice.by = 'key'; earRest(); tellAll(); } }
@@ -608,9 +760,10 @@ const LIKE = /^\W*(?:hey|hi|hay|ey|eh|ay|aye|pay|paid|okay|ok|yo|hello)\W+(?:the
 const unnamed = (t) => (voice.by === 'name' ? t.replace(NAMED.test(t) ? NAMED : voice.again ? /^$/ : LIKE, '').replace(OWN, '') : t);
 // by: 'name' when it was called; back, spoke: see float.js; again: it listens for something more.
 async function startTalk(withScreen, { by = 'key', back, spoke, again, before = '' } = {}) {
+  if (driver && driver.on && !pending) return driver.stop(); // busy on your screen: this button is the brake
   if (voice.on === true) return finishTalk();
   if (voice.on || brain.busy || looking) return does('sorry'); // it is still busy with the last one
-  quiet();
+  quiet(); if (S.accounts && reach) reach.again(); if (S.aloud !== 'off') speaker.ready(); // his voice needs a second and a half to wake up
   onward = false; if (!again) { freshen(); Object.assign(voice, { by: by === 'key' && S.sendTalk ? 'talk' : by, turns: 0, taken: 0 }); fx('listen'); }
   Object.assign(voice, { on: true, ready: false, text: before, before, screen: !!withScreen, again: !!again }); // before: what you had said already, when you go on after a pause
   const boxed = by === 'key' && !again && !S.sendTalk; // you want to read your words before they go: that takes the panel
@@ -626,10 +779,10 @@ function stopTalk() { ears.cancel(); voice.on = false; voice.text = voice.before
 // What it says it will do comes after its last word. Cut off before that, it isn't done: Claude has to know, or it thinks it was.
 function notDone() { if (then) brain.news.push('You were cut off while you were speaking, so what you said you would do in that answer has NOT been done. If they still want it, ask for it again now.'); then = null; }
 function hushed() { voice.by = 'key'; quiet(); const next = then; then = null; if (next) next(); } // you only don't want to hear the rest: what it was going to do still comes
-function heard(what, data) {
-  if (what === 'stop') { if (brain.busy) brain.stop(true); notDone(); voice.by = 'key'; quiet(); tellAll(); return; }
+function heard(what, data, soft) {
+  if (what === 'stop') { if (driver && driver.on) driver.stop(); if (into === MAILS && !brain.busy) { into = ''; looking = false; } if (brain.busy) brain.stop(true); notDone(); voice.by = 'key'; quiet(); tellAll(); return; }
   if (what === 'over') { // somebody spoke while it was speaking. Was that you, or did it hear itself?
-    if (!voice.on && !talking && brain.busy && Date.now() - brain.since < 12000 && (voice.taken || 0) < 2 && goesOn(data.text)) { // twice at most, so that a television can't keep it from answering // it had only begun to think: you weren't done yet
+    if (!voice.on && (!talking || (filler && data.sure !== false && !speaker.echo(data.text))) && brain.busy && Date.now() - brain.since < 12000 && (voice.taken || 0) < 3 && goesOn(data.text)) { // three times at most, so that a television can't keep it from answering // it had only begun to think: you weren't done yet
       const q = cutIn(() => brain.takeBack()); if (q) { voice.taken = (voice.taken || 0) + 1; wake(); return cutIn(() => startTalk(q.seen, { again: true, back: data.from, spoke: true, before: q.text })); }
     }
     if (talking === 'answer' && !voice.on && halts(data.text, speaker.told)) return heard('stop');
@@ -639,17 +792,26 @@ function heard(what, data) {
     wake(); voice.turns = 0; return cutIn(() => startTalk(false, { again: true, back: data.from, spoke: true }));
   }
   if (what === 'called') {
-    if (voice.on) return;
+    if (driver && driver.on && !pending) driver.stop(); if (voice.on) return;
     cutIn(() => { if (brain.busy) brain.stop(true); }); notDone();
     wake(); does('peek'); called = 'yeah'; speaker.ready();
     return cutIn(() => startTalk(false, { by: 'name', back: data.from }));
   }
   if (!voice.on) return;
-  if (what === 'partial') { voice.text = join(voice.before, data); if (S.accounts && reach) { const n = accountIn(voice.text); if (n) reach.ready(n); } float.win.tell('patience', lesson() ? Math.max(3000, patience(data)) : patience(data)); tellWords(); return tellPanel(); }
-  const { screen: seen, before: began } = voice, again = voice.again, byName = voice.by !== 'key', part = what === 'text' ? unnamed(data).trim() : '', said = !voice.before ? part : NOTHING_MORE.test(part) ? (/never|stop|nothing/i.test(part) ? '' : voice.before) : join(voice.before, part);
+  if (what === 'partial') { if (voice.again && !voice.before && !NOTHING_MORE.test(data) && scrap(data, asking())) return; // a noise that became a word: it isn't even shown
+    voice.text = join(voice.before, data); ahead(voice.text); if (!soft && unnamed(data).trim()) float.win.tell('patience', pending && settles(data) ? 800 : lesson() ? Math.max(3000, patience(data)) : patience(data)); tellWords(); return tellPanel(); }
+  const { screen: seen, before: began } = voice, again = voice.again, byName = voice.by !== 'key', part = what === 'text' ? smooth(unnamed(data)) : '', said = !voice.before ? part : NOTHING_MORE.test(part) ? (/never|stop|nothing/i.test(part) ? '' : voice.before) : join(voice.before, part);
   voice.on = false; voice.text = voice.before = ''; earRest(); tellAll();
+  brain.doubt = what === 'text' && said ? soft || '' : ''; // Claude judges whether those words belong to it
+  if (what === 'error' && data === NEEDS) openSetup();
   if (what === 'error') { voice.by = 'key'; brain.chat.msgs.push({ role: 'error', text: data }); tellAll(); } else if (!said || (again && !pending && (NOTHING_MORE.test(said) || (!began && scrap(said, asking()))))) { voice.by = 'key'; if (said) does(/thank|nice|great|love/i.test(said) ? 'stars' : 'joy'); tellAll(); } else if (S.sendTalk || byName || again) ask({ text: said, screen: seen, spoken: true, after: again && !began && !asking() }); else if (panel.open) panel.win.tell('words', said); else { unsent = said; openPanel(); }
 }
+// --- A new PC: what it needs first (setup.js does it, ui/setup.js shows it) ----------------------------------------
+const setUp = new SetUp(); let setup = null;
+const setupNow = () => ({ ...setup.state, dark: dark(), look: { color: S.color, custom: S.custom, shape: S.shape, shades: S.wear.includes('shades'), tache: S.wear.includes('tache') } });
+function toldSetup() { setUp.tell(setupNow()); if (setup.state.at === 'done' && !setup.state.busy && setUp.open) { store.write('setup.json', { done: true }); earRest(); } }
+async function openSetup() { menu.close(); if (!setup.state.busy) await setup.look(); await setUp.show(float.display, setupNow()); }
+function leaveSetup(later) { if (later && setup.state.at === 'talk') store.write('setup.json', { done: true }); setUp.close(); } // without ears it does everything else, so that is asked once
 // Did it end with a question of its own? Then what you say now is the answer to that.
 const asking = () => { const m = brain.chat.msgs[brain.chat.msgs.length - 1]; return !!pending || (!!m && m.role === 'claude' && /\?\W*$/.test(m.text)); };
 const lesson = () => { const m = brain.chat.msgs[brain.chat.msgs.length - 1]; return !!m && m.role === 'claude' && !!(m.piece || m.hint) && asking(); }; // it asked you something to work out
@@ -668,12 +830,14 @@ function keys(on = true) {
   for (const [id, act] of [['openKey', toggle], ['talkKey', () => startTalk()]]) if (S[id]) { let ok = false; try { ok = globalShortcut.register(S[id], act); } catch {} if (!ok) taken.push(id); }
 }
 const keyName = (k, between = ' ') => k.replace('Control', 'Ctrl').replace('Super', 'Win').split('+').join(between);
-const rows = () => [{ id: 'talk', text: 'Talk', key: keyName(S.talkKey) }, { id: 'screen', text: 'Ask about my screen' }, { id: 'part', text: 'Pick a part of my screen' }, { id: 'copied', text: 'Ask about what I copied' }, { id: 'todo', text: 'To-dos', key: tasks.on && tasks.today.length ? `${tasks.today.length} today` : '' }, ...(friends.ridge ? [{ id: 'brief', text: 'Daily brief' }] : []), { id: 'board', text: 'Whiteboard' }, { id: 'spot', text: 'Go somewhere' }, { id: 'new', text: 'New chat' }, null, ...(news.unread.length || news.out ? [{ id: 'news', text: 'What’s new', key: news.out || news.version }] : []), { id: 'settings', text: 'Settings' }, { id: 'hide', text: hidden ? 'Show' : 'Hide' }, { id: 'quit', text: 'Quit' }];
+// "2 agents working right now": the first thing above him, as long as they are. A click shows you each of them.
+const mates = () => { const l = crew ? crew.short().filter((h) => h.state === 'works' || h.state === 'waits') : []; return l.length ? { id: 'crew', mates: l } : null; };
+const rows = () => [...(mates() ? [mates()] : []), { id: 'talk', text: 'Talk', key: keyName(S.talkKey) }, { id: 'screen', text: 'Ask about my screen' }, { id: 'part', text: 'Pick a part of my screen' }, { id: 'copied', text: 'Ask about what I copied' }, { id: 'todo', text: 'To-dos', key: tasks.on && tasks.today.length ? `${tasks.today.length} today` : '' }, ...(friends.ridge ? [{ id: 'brief', text: 'Daily brief' }] : []), ...(crew && crew.list.length && !crew.busy ? [{ id: 'crew', text: 'Agents', key: `${crew.list.length} done` }] : []), { id: 'board', text: 'Whiteboard' }, { id: 'spot', text: 'Go somewhere' }, { id: 'new', text: 'New chat' }, null, ...(news.unread.length || news.out ? [{ id: 'news', text: 'What’s new', key: news.out || news.version }] : []), { id: 'settings', text: 'Settings' }, { id: 'hide', text: hidden ? 'Show' : 'Hide' }, { id: 'restart', text: 'Restart' }, { id: 'quit', text: 'Quit' }];
 // how: { hover } the pointer rests on the blob, { at } from the icon near the clock, nothing: a right-click on the blob
 function showMenu(how = {}) { float.halt(); if (menu.open && !how.at && !how.hover) { menu.hover = false; menu.win.focus(); return; } menu.show(rows(), { ...how, dark: dark() }); if (!how.at) does('hop'); }
 function picked(id) {
   menu.close();
-  if (id === 'talk') startTalk(); else if (id === 'screen') openPanel('chat', { screen: true }); else if (id === 'part') part(); else if (id === 'copied') paste(); else if (id === 'spot') spotted(); else if (id === 'board') openBoard(); else if (id === 'todo') openTodo(); else if (id === 'brief') showBrief(); else if (id === 'news') openPanel('news'); else if (id === 'new') { brain.fresh(); openPanel('chat'); } else if (id === 'settings') openPanel('settings'); else if (id === 'hide') { if (hidden || inside) showBlob(); else hideBlob(); } else if (id === 'quit') quit();
+  if (id === 'talk') startTalk(); else if (id === 'screen') openPanel('chat', { screen: true }); else if (id === 'part') part(); else if (id === 'copied') paste(); else if (id === 'spot') spotted(); else if (id === 'board') openBoard(); else if (id === 'todo') openTodo(); else if (id === 'brief') showBrief(); else if (id === 'crew') openPanel('crew'); else if (id === 'news') openPanel('news'); else if (id === 'new') { brain.fresh(); openPanel('chat'); } else if (id === 'settings') openPanel('settings'); else if (id === 'hide') { if (hidden || inside) showBlob(); else hideBlob(); } else if (id === 'restart') quit(true); else if (id === 'quit') quit();
 }
 // Things it is given to look at. They wait in the box where you write, so that you can say what you want to know.
 async function give(list) { await openPanel('chat'); panel.win.tell('files', list); }
@@ -694,7 +858,7 @@ function paste() {
 // It looks over the edge, loses its balance and flops down the stairs (moves.js). Where you send it, it stays.
 let before = null, seenOn = null, visit = 0;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const own_ = () => [float.win, panel.win, words.win, board.win].filter((w) => w && !w.isDestroyed()); // what it leaves out of a picture of your screen
+const own_ = () => [float.win, panel.win, words.win, board.win, frame.win, ink.win].filter((w) => w && !w.isDestroyed()); // what it leaves out of a picture of your screen
 const about = () => ({ at: float.at, before, pointer: screen.getCursorScreenPoint(), home: float.home(), r: float.r, area: float.area(), others: screen.getAllDisplays().filter((d) => d.id !== float.display.id).map((d) => d.workArea) });
 function aside(text, spoken) { if (!text) return; telling = false; murmur(text); if (spoken && S.aloud !== 'off') { speaker.fresh(); talking = 'aside'; speaker.say(text); tellFloat(); } }
 async function travel(to) { // true: it got there
@@ -713,13 +877,30 @@ async function goTo(to, spoken) {
   before = from; store.set('at', { ...float.at }); does('flopped'); aside(say('there', tongue) || line(S.character, 'there'), spoken);
 }
 // Claude found it on the picture of your screen: it goes and stands beside it, looks at it, and goes home after a while.
-async function pointAt(p) {
+async function pointAt(p, box = null) {
   about_ = p; wordsWas = ''; setTimeout(() => { if (about_ === p) about_ = null; }, 60000);
-  const to = moves.beside(p, float.at, float.r, float.area(p));
+  const to = box ? moves.around(box, float.at, float.r, float.area(p)) : moves.beside(p, float.at, float.r, float.area(p));
   if (Math.hypot(to.x - float.at.x, to.y - float.at.y) > 30 && !(await travel(to))) return;
   does('point', { x: p.x - float.at.x, y: p.y - float.at.y }); telling = true; wordsWas = ''; tellAll(); if (board.open) onBoard();
   const home = () => { visit = setTimeout(() => { if (hold) return; if (panel.open || board.open || voice.on || talking || brain.busy || menu.open) return home(); float.walk(S.at || float.home()); }, 40000); };
   clearTimeout(visit); home();
+}
+// It draws on the screen itself: a ring, a line, an arrow (point.js), and stands beside it. The drawing goes along when you scroll the page
+// (ui/ink.js). Can't it see the screen for that, then it goes when you click, scroll or type, because what is under it may have moved.
+const ink = new Ink(), watching = { idle: () => (TEST ? 99 : powerMonitor.getSystemIdleTime()), pointer: () => screen.getCursorScreenPoint() }; let inked = 0, stale = false, inkWatch = 0;
+let blind = false, inkAt = 0; // blind: it can't follow the page here
+function wipeInk() { clearInterval(inkWatch); clearTimeout(inkAt); inked = 0; ink.wipe(); }
+function mark_(k) {
+  if (stale || (driver && driver.on)) return; const on = { ...seenOn }, s = onSheet(k, on, on.pic), aloud_ = loudly(); if (!s) return; const p = spotOf(s);
+  ink.draw(screen.getDisplayMatching(on), s, S.color === 'custom' ? S.custom : BLOB_COLORS[S.color] || BLOB_COLORS.blue, aloud_ && inked > 0, on.data ? 'data:image/jpeg;base64,' + on.data : '', on.source); inked++;
+  if (aloud_ || inked === 1) pointAt({ x: on.x + p.x, y: on.y + p.y }, s.how === 'arrow' ? null : { x: on.x + s.x1, y: on.y + s.y1, width: s.x2 - s.x1, height: s.y2 - s.y1 });
+  const look = new Still(watching); let last = Date.now(); clearInterval(inkWatch);
+  inkWatch = setInterval(() => { if (talking || brain.busy) last = Date.now(); if (look.look() && (blind || !on.source)) { stale = true; wipeInk(); } else if (Date.now() - last > 60000) wipeInk(); }, 150);
+}
+// The page has been scrolled and lies still again: it goes and stands beside the thing where that is now.
+function inkMoved(o) {
+  if (!o || !o.last || !Array.isArray(o.at) || !o.at.every(Number.isFinite) || !inked || !seenOn) return; clearTimeout(inkAt); if (!o.seen) return;
+  const { x, y } = seenOn, [x1, y1, x2, y2] = o.at, box = { x: x + Math.min(x1, x2), y: y + Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) }; inkAt = setTimeout(() => { if (hold || panel.open || !ink.on || float.walks) return; const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 }, to = moves.around(box, float.at, float.r, float.area(mid)); about_ = mid; if (Math.hypot(to.x - float.at.x, to.y - float.at.y) > 40) float.walk(to); }, 350);
 }
 async function spotted() { // you show it where
   await closePanel();
@@ -761,7 +942,7 @@ const notes = () => { try { return fs.readFileSync(notesFile, 'utf8').split('\n'
 let hold = null, micTrouble = '', petted = 0;
 const over = () => { const c = screen.getCursorScreenPoint(); return Math.hypot(c.x - float.at.x, c.y - float.at.y) < float.r + 8; };
 const FROM = {
-  words: { spots: (list) => words.has(list), copy: (t) => FROM.panel.copy(t) }, // the bubbles: where they are, and what you want to copy out of them
+  words: { spots: (list) => words.has(list), copy: (t) => FROM.panel.copy(t), chip: (i) => chip(Number(i)) }, // the bubbles: where they are, and what you want to copy out of them
   float: {
     near: () => { wake(); if (!float.asked) float.halt(); setTimeout(() => { if (over() && !hold && !inside) { panel.need(); rest(); } }, 220); }, // the pointer stays: get the panel ready
     rest: () => { if (S.hover && !hidden && !inside && !float.walks && over() && !hold && !panel.open && !menu.open && !voice.on) showMenu({ hover: true }); },
@@ -774,17 +955,17 @@ const FROM = {
     grab: (d) => { wake(); const c = screen.getCursorScreenPoint(); menu.close(); words.close(); clearTimeout(visit); float.halt(); clearInterval(float.glide); float.landing = null; hold = { x: c.x - d.dx - float.at.x, y: c.y - d.dy - float.at.y, open: panel.open, view }; if (panel.open) closePanel(); },
     drag: () => { if (hold) { const c = screen.getCursorScreenPoint(); float.move({ x: c.x - hold.x, y: c.y - hold.y }); } },
     drop: async (v) => { if (!hold) return; const h = hold; hold = null; await float.land(v.vx, v.vy); does('land', { x: float.side }); store.set('at', float.at); if (h.open) openPanel(h.view); },
-    mic: (m) => { if (m.echo && m.echo !== echoWas) { echoWas = m.echo; log(`microphone open, taking out ${m.echo === 'all' ? 'everything this PC plays' : m.echo === 'true' ? 'its own voice' : 'nothing'}`); } if (!voice.on) { micTrouble = m.error || ''; if (m.error) does('sorry'); tellPanel(); return; } if (m.error) { ears.cancel(); heard('error', m.error); } else { voice.ready = true; if (called && !m.talking && !talking) { talking = 'clip'; if (speaker.clip(called)) spokeAll(); else talking = ''; } called = ''; tellPanel(); } },
+    mic: (m) => { if (m.dead) return log('the microphone gave no sound at all: opened again, the simple way'); if (m.echo && m.echo !== echoWas) { echoWas = m.echo; log(`microphone open, taking out ${m.echo === 'all' ? 'everything this PC plays' : m.echo === 'true' ? 'its own voice' : 'nothing'}`); } if (!voice.on) { micTrouble = m.error || ''; if (m.error) does('sorry'); tellPanel(); return; } if (m.error) { ears.cancel(); heard('error', m.error); } else { voice.ready = true; if (called && !m.talking && !talking) { talking = 'clip'; if (speaker.clip(called)) spokeAll(); else talking = ''; } called = ''; tellPanel(); } },
     sound: (b) => { if (typeof b === 'string') ears.sound(b); },
     icon: (list) => { if (!tray || !Array.isArray(list)) return; const pic = nativeImage.createEmpty(); for (const { size, url } of list) if (/^data:image\/png;base64,/.test(url)) pic.addRepresentation({ scaleFactor: size / 16, width: size, height: size, dataURL: url }); if (!pic.isEmpty()) tray.setImage(pic); }, // the tray wears the same colour and shape
     level: (v) => { if (voice.on === true && panel.win && !panel.win.isDestroyed()) panel.win.tell('loud', Number(v) || 0); },
-    quiet: (q) => { if (voice.on !== true) return; if (q.spoke) finishTalk(); else stopTalk(); },
+    quiet: (q) => { if (voice.on !== true) return; if (q.spoke || unnamed(voice.text).trim()) finishTalk(); else stopTalk(); },
     lost: (o) => log(new Error(`Windows took the pointer away while it was held: ${JSON.stringify(o)}`)), // a pull that ends by itself
     bit: ({ data, from, last, sure, began, soft }) => { if ((S.hey || talking) && !voice.on && typeof data === 'string') ears.maybe(data, from, (!!talking || brain.busy) && !soft, last, { sure, began }); },
   },
   panel: {
-    ask: (q) => { voice.by = 'key'; ask({ ...q, spoken: false }); }, stop: () => { quiet(); if (into === 'Looking in Gmail' && !brain.busy) { into = ''; looking = false; tellAll(); } brain.stop(); }, again: () => { quiet(); brain.again(); }, new: () => { quiet(); brain.fresh(); view = 'chat'; brain.warm(); tellAll(); },
-    view: (v) => { if (v === 'brief') return void showBrief(); if (v === 'mail' && !post) return void showMail(); if (v === 'mail') { lit = 0; view = v; return tellPanel(); } if (['chat', 'past', 'settings', 'todo', 'news'].includes(v)) { view = v; if (v === 'todo') tasks.load(); if (v === 'news') news.read(); tellPanel(); } },
+    ask: (q) => { voice.by = 'key'; ask({ ...q, spoken: false }); }, stop: () => { quiet(); if (driver && driver.on) return driver.stop(); if (into === MAILS && !brain.busy) { into = ''; looking = false; tellAll(); } brain.stop(); }, again: () => { quiet(); brain.again(); }, new: () => { quiet(); brain.fresh(); view = 'chat'; brain.warm(); tellAll(); },
+    view: (v) => { if (v === 'brief') return void showBrief(); if (v === 'mail' && !post) return void showMail(); if (v === 'mail') { lit = 0; view = v; return tellPanel(); } if (['chat', 'past', 'settings', 'todo', 'news', 'crew'].includes(v)) { view = v; if (v === 'todo') tasks.load(); if (v === 'news') news.read(); tellPanel(); } },
     'mail-open': (id) => openMail(String(id)), 'mail-help': (id) => answerMail(String(id)), 'mail-again': () => showMail().then((ok) => { if (!ok) { trouble = 'Gmail didn’t answer. Try again in a moment.'; tellPanel(); } }), 'mail-read': () => (talking || voice.on || brain.busy ? (quiet(), brain.stop(), voice.on && stopTalk(), tellAll()) : (voice.by = 'key', ask({ text: 'Go through this list with me: what is important, and what needs an answer?', spoken: true, mail: true }))), 'mail-talk': () => { if (voice.on === true) return finishTalk(); if (brain.busy) return; quiet(); startTalk(false, { by: 'chat' }); },
     'brief-tick': (id) => tickBrief(String(id)), 'brief-help': (id) => helpWith(String(id)), 'brief-again': () => showBrief(), 'brief-read': () => (talking || voice.on || brain.busy ? (quiet(), brain.stop(), voice.on && stopTalk(), tellAll()) : (voice.by = 'key', showBrief({ read: true }))), 'brief-talk': () => { if (voice.on === true) return finishTalk(); if (brain.busy) return; quiet(); startTalk(false, { by: 'chat' }); },
     'todo-again': () => tasks.load(true), 'todo-tick': (id) => { const n = tasks.going.size; tasks.tick(String(id)); if (tasks.going.size > n) does('joy'); },
@@ -793,7 +974,7 @@ const FROM = {
     forget: (id) => { store.forget(String(id || '')); if (!id || id === brain.chat.id) brain.fresh(); tellPanel(); },
     close: () => { quiet(); closePanel(); }, hush: () => hushed(), part: () => part(), board: async (t) => { if (typeof t !== 'string') return; await onBoard(); board.win.tell('wipe'); board.draw(t.slice(0, 12000).split('\n').filter((r) => r.trim()).map((r) => { const w = wish(r); if (w && w.kind === 'link') brain.found.add(plainUrl(w.what)); return shelf(r); }).filter(Boolean)); }, 'timer-drop': (id) => clock.drop(id), unsent: (t) => { unsent = String(t || '').slice(0, 30000); },
     copy: (t) => { const last = brain.chat.msgs.filter((m) => m.role === 'claude').pop(); const text = typeof t === 'string' ? t : last && last.text; if (text) copied.writeText(text); },
-    link: (u) => { if (/^https?:\/\//i.test(u) && !TEST) shell.openExternal(u); },
+    link: (u) => { if ((/^https?:\/\//i.test(u) || isOurs(u)) && !TEST) shell.openExternal(u); },
     tall: (h) => { if (Number.isFinite(h)) panel.shape(h); },
     agree: (o) => { if (pending && o && o.id === pending.id) { quiet(); agree(!!o.yes, !!o.draft); } }, 'mail-edit': (o) => rewriteMail(o),
     'talk-near': () => ears.ready(), talk: (o) => startTalk(o && o.screen), 'talk-cancel': () => stopTalk(), 'talk-screen': (v) => { voice.screen = !!v; },
@@ -801,11 +982,22 @@ const FROM = {
     'keys-off': () => keys(false), 'keys-on': () => { keys(); tellPanel(); },
     notes: () => { if (!fs.existsSync(notesFile)) fs.writeFileSync(notesFile, START); if (!TEST) shell.openPath(notesFile); },
     home: async () => { const was = view; await closePanel(); await float.land(0, 0, float.home()); store.set('at', float.at); openPanel(was); },
-    quit,
-    typing: () => does('type', toBox()),
+    quit: () => quit(), restart: () => quit(true), setup: () => openSetup(),
+    typing: (text) => { does('type', toBox()); ahead(String(text || '').slice(0, 2000)); },
+    'crew-stop': (id) => crew.stop(String(id)), 'crew-drop': (id) => crew.drop(String(id)), 'crew-again': (id) => crew.again(String(id)), 'crew-open': (id) => openFile(crew.find(String(id))), 'crew-folder': (id) => openFile(crew.find(String(id)), true), 'crew-talk': (id) => { const h = crew.find(String(id)); if (h) talkOf(h); },
+    'crew-do': (id) => { const h = crew.find(String(id)), job = h && h.does; if (!job) return; delete h.does; crew.save(); talkOf(h); work(job); },
+    plate: (o) => { if (plate && o && o.id === plate.id) take(Array.isArray(o.list) ? o.list.filter((i) => Number.isInteger(i) && i >= 0 && i < plate.cards.length) : []); },
   },
   menu: { pick: (id) => picked(id) },
   board: {
+    // Kept by you: a window of Windows asks where. The page, or the 3D model for a printer.
+    save: async (o) => {
+      const kind = o && o.kind === 'stl' ? 'stl' : 'docx', name = String((o && o.name) || '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'From the whiteboard'; let data = null;
+      try { data = kind === 'stl' ? Buffer.from(o.data) : word(o.data.slice(0, 3000).map(([k, p]) => [String(k), p.slice(0, 400).map(([t, b, i]) => [String(t), !!b, !!i])])); } catch (e) { return log(e); } if (!data.length || data.length > 60e6) return;
+      const to = TEST ? process.env.OUT && path.join(process.env.OUT, `${name}.${kind}`) : (await dialog.showSaveDialog(board.win, { defaultPath: path.join(app.getPath('documents'), `${name}.${kind}`), filters: [kind === 'stl' ? { name: '3D model', extensions: ['stl'] } : { name: 'Word document', extensions: ['docx'] }] })).filePath; if (!to) return;
+      try { fs.writeFileSync(to, data); does('gulp', { x: 0, y: 40 }); aside('Saved.'); } catch (e) { log(e); aside('It could not be saved there.'); }
+    },
+    'copy-page': (o) => { if (o && typeof o.text === 'string' && !TEST) clipboard.write({ text: o.text.slice(0, 200000), html: String(o.html || '').slice(0, 400000) }); }, 'go-on': (o) => { if (o && (o.kind === '3d' || o.kind === 'doc') && typeof o.what === 'string') toClaude({ kind: o.kind, what: o.what.slice(0, 8000) }); },
     close: () => { board.close(); saidWas = ''; tellAll(); }, tall: (h) => { if (Number.isFinite(h)) board.shape(Math.max(60, Math.min(2000, h))); },
     grab: () => { wake(); clearTimeout(visit); board.grab(screen.getCursorScreenPoint()); }, drag: () => board.drag(screen.getCursorScreenPoint()), drop: async () => { await board.drop(screen.getCursorScreenPoint()); store.set('at', { ...float.at }); }, mine: (n) => { board.mine = Number(n) || 0; board.told = board.mine ? board.told : 0; },
     ask: async () => { const data = await board.picture(); board.told = board.mine; give([{ name: 'Whiteboard', type: 'image/jpeg', data }]); },
@@ -813,15 +1005,17 @@ const FROM = {
     turn: (o) => { if (o && Number.isFinite(o.id)) turn(o.id, o.by < 0 ? -1 : 1).catch(() => {}); }, large: (id) => { if (Number.isFinite(id)) enlarge(id); }, go: (id) => { const it = shown.get(id), u = it && (it.url || (it.list && it.list[it.at] && it.list[it.at].page)); if (u && /^https?:\/\//i.test(u) && !TEST) shell.openExternal(u); },
     drew: (p) => { const b = board.win.getBounds(); does(p.look ? 'look' : 'type', { x: b.x + p.x - float.at.x, y: b.y + p.y - float.at.y }); }, // it watches what it draws
   },
+  setup: { go: () => setup.go(), stop: () => setup.stop(), later: () => leaveSetup(true), close: () => leaveSetup(false) },
   large: { close: () => large.close(), page: () => { if (large.page && !TEST) shell.openExternal(large.page); large.close(); } },
+  ink: { 'ink-at': (o) => inkMoved(o), 'ink-lost': () => { stale = true; wipeInk(); }, 'ink-blind': (why) => { blind = true; log('the drawing can’t follow the page: ' + why); } },
   pick: { picked: (b) => pick.win.picked(b && ['x', 'y', 'width', 'height'].every((k) => Number.isFinite(b[k]) && b[k] >= 0) ? b : null) },
 };
 ipcMain.on('blob', (e, what, data) => {
-  const who = [['float', float && float.win], ['panel', panel && panel.win], ['menu', menu && menu.win], ['words', words && words.win], ['board', board && board.win], ['large', large.win], ['pick', pick.win]].find(([, w]) => w && !w.isDestroyed() && w.webContents === e.sender);
+  const who = [['float', float && float.win], ['panel', panel && panel.win], ['menu', menu && menu.win], ['words', words && words.win], ['board', board && board.win], ['large', large.win], ['setup', setUp.win], ['pick', pick.win], ['ink', ink.win]].find(([, w]) => w && !w.isDestroyed() && w.webContents === e.sender);
   if (e.senderFrame !== e.sender.mainFrame) return;
   if (what === 'ready') { const w = BrowserWindow.fromWebContents(e.sender); if (w && w.isReady) w.isReady(); return; }
   if (!who) return; // only our own pages
-  active = Date.now();
+  if (who[0] !== 'ink') active = Date.now(); // that one speaks when the page moves, not when you do something with Blob
   const act = Object.hasOwn(FROM[who[0]], what) && FROM[who[0]][what];
   if (act) act(data);
 });
@@ -847,7 +1041,7 @@ function look() {
 let roaming = 0;
 function roam() {
   clearTimeout(roaming);
-  if (S.roam === 'off') { if (!hold && !panel.open) { float.halt(); float.land(0, 0, S.at || float.home()); } return; }
+  if (S.roam === 'off') { if (!hold && !panel.open && !menu.open && !board.open) { float.halt(); float.land(0, 0, S.at || float.home()); } return; }
   const [least, most, reach, far] = S.roam === 'lots' ? [9, 24, 420, true] : [25, 70, 190, false];
   roaming = setTimeout(() => {
     const c = screen.getCursorScreenPoint();
@@ -862,29 +1056,33 @@ function roam() {
 const still = () => systemPreferences.getAnimationSettings().prefersReducedMotion; // Windows is set to show less movement
 
 app.whenReady().then(async () => {
-  const own = (wc) => !!wc && !!float && !float.win.isDestroyed() && wc === float.win.webContents;
-  session.defaultSession.setPermissionRequestHandler((wc, what, answer) => answer(what === 'media' && own(wc))); // the microphone, for the blob, and nothing else
-  session.defaultSession.setPermissionCheckHandler((wc, what) => what === 'media' && own(wc));
+  const own = (wc) => !!wc && !!float && !float.win.isDestroyed() && wc === float.win.webContents, inks = (wc) => !!wc && !!ink.win && !ink.win.isDestroyed() && wc === ink.win.webContents;
+  session.defaultSession.setPermissionRequestHandler((wc, what, answer) => answer(what === 'media' && (own(wc) || inks(wc)))); // the microphone, for the blob; the screen, for the sheet it draws on while there is a drawing; and nothing else
+  session.defaultSession.setPermissionCheckHandler((wc, what) => what === 'media' && (own(wc) || inks(wc)));
 
   clock = new Clock({ store, ring, tell: () => tellAll() });
-  tasks = new Tasks({ errand: new Errand({ store, program: TEST ? () => { throw new Error('a test never calls Todoist'); } : program, planOnly: () => S.plan }), tell: () => { if (float) tellPanel(); } }); if (!TEST) setTimeout(() => tasks.load(), 15000);
+  tasks = new Tasks({ errand: new Errand({ store, program: TEST ? () => { throw new Error('a test never calls Todoist'); } : program, planOnly: () => S.plan }), store, tell: () => { if (float) tellPanel(); } }); if (!TEST) setTimeout(() => tasks.load(), 15000);
   const left = () => `${tasks.on ? 'Todoist is connected. ' : 'Todoist is not connected. '}` + ((inNotch.length || clock.list.length) ? `Timers running: ${[...inNotch.map((t) => ({ at: t.endsAt, text: `${t.label}${t.paused ? ' (paused)' : ''}` })), ...clock.list].map((t) => `${new Date(t.at).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} ${t.text}`).join('; ')}.` : 'No timers are running.');
   Object.assign(friends, store.read('friends.json') || {}, { french: FRENCH }); if (pipes) setTimeout(() => lookTimers().catch(() => {}), 4000);
-  brain = new Brain({ settings: () => S, friends: () => friends, notes, timers: left, accounts: () => (S.accounts && reach ? reach.names : []), tell: (w, x) => told(w, x) });
+  brain = new Brain({ settings: () => S, friends: () => friends, notes, timers: left, accounts: () => (S.accounts && reach ? reach.all : []), tell: (w, x) => told(w, x) });
+  had = keepHad(store.read('suggested.json')); crew = new Crew({ store, program: TEST && !process.env.REAL ? () => { throw new Error('a test'); } : program, settings: () => S, look: (n, what) => reach.look(n, what), called: (n) => (reach && reach.called(n)) || n, tabs: openTabs, make: makePage, tell: crewTold });
   reach = new Reach({ store, program: TEST && !process.env.REAL ? () => { throw new Error('a test'); } : program, planOnly: () => S.plan }); const yours = () => (TEST ? Object.fromEntries((process.env.BLOB_FILES ? ['Desktop', 'Documents', 'Downloads'] : []).map((n) => [n, path.join(process.env.BLOB_FILES, n)])) : Object.fromEntries(['desktop', 'documents', 'downloads', 'pictures', 'music', 'videos'].map((n) => { try { return [n[0].toUpperCase() + n.slice(1), app.getPath(n)]; } catch { return null; } }).filter(Boolean)));
+  driver = makeDriver((o) => reach.run(o));
   files = new Files({ places: yours, talk: (o) => reach.run(o), store, bin: (p) => { if (TEST) throw new Error('a test'); return shell.trashItem(p); }, open: (p) => (TEST ? '' : shell.openPath(p)) }); if (!TEST && S.accounts) setTimeout(() => reach.learn().catch(() => {}), 25000);
   ears = new Ears({ settings: () => S, tell: heard });
+  setup = new Setup({ program, plan: () => S.plan, tell: toldSetup, ...(TEST ? { start: () => { throw new Error('a test installs nothing'); } } : null) });
   speaker = new Voice({ settings: () => S, tell: said });
   float = new Float(S.size, S.at); panel = new Panel(float); menu = new Menu(float); words = new Words(float); board = new Board(float);
   await float.win.ready;
   tellFloat(); if (pipes) { full.run(); await Promise.race([full.first, wait(1500)]); } // is a game on? Then it doesn't show itself
   if (filled()) inside = true; else float.win.showInactive();
   keys(); login(); earRest(); if (S.hey) ears.listen();
-  if (pipes) doorway = door(TEST ? pipes + '-door' : 'blob-assistant', { talk: (m) => { if (voice.on !== true) { if (brain.busy) brain.stop(true); quiet(); } startTalk(false, { by: m && m.about ? 'chat' : 'key' }); }, open: (m) => (m && m.view === 'past' ? openPanel('past') : called_()), ask: (text, spoken) => { if (brain.busy || voice.on) return does('sorry'); if (hidden || inside) showBlob(); wake(); freshen(); quiet(); voice.by = 'key'; if (!panel.open) telling = true; does('hop'); ask({ text, spoken }); } });
+  if (pipes) doorway = door(TEST ? pipes + '-door' : 'blob-assistant', { talk: (m) => { if (voice.on !== true) { if (brain.busy) brain.stop(true); quiet(); } startTalk(false, { by: m && m.about ? 'chat' : 'key' }); }, open: (m) => (m && (m.view === 'past' || m.view === 'crew') ? openPanel(m.view) : called_()), stop: (id) => { if (crew) crew.stop(id); }, ask: (text, spoken) => { if (brain.busy || voice.on) return does('sorry'); if (hidden || inside) showBlob(); wake(); freshen(); quiet(); voice.by = 'key'; if (!panel.open) telling = true; does('hop'); ask({ text, spoken }); } });
   if (process.argv.includes('--open')) setTimeout(openPanel, 400);
+  if (!TEST && !store.read('setup.json')) setTimeout(() => setup.look().then((at) => (at === 'done' ? store.write('setup.json', { done: true }) : openSetup())).catch(() => {}), 2500); // once: a PC that has everything isn't asked again
   if (toRidge) { const call = () => { if (S.ridge && !toRidge.link) toRidge.open(); }; call(); setInterval(call, 4000); }
   watch(); roam(); clock.start(); setInterval(minute, 60000); setInterval(dueNow, 10000); if (!TEST) setTimeout(tellNews, 14000);
-  const lock = (on) => { locked = on; if (on) { quiet(); menu.close(); words.close(); } if (on && voice.on) stopTalk(); else if (!voice.on) earRest(); float.win.tell('still', on); };
+  const lock = (on) => { locked = on; if (on) { if (driver) driver.stop(); quiet(); menu.close(); words.close(); } if (on && voice.on) stopTalk(); else if (!voice.on) earRest(); float.win.tell('still', on); };
   powerMonitor.on('resume', () => { if (!voice.on && !locked) { float.win.tell('ear', { to: 'off' }); earRest(); } });
   powerMonitor.on('lock-screen', () => lock(true)); powerMonitor.on('unlock-screen', () => { lock(false); wake(); setTimeout(() => { greet(); for (const t of missed.splice(0)) ring(t, true); }, 700); });
   nativeTheme.on('updated', () => tellPanel());
@@ -894,8 +1092,8 @@ app.whenReady().then(async () => {
   if (!TEST) {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'blob.ico')));
     tray.setToolTip('Blob'); tray.on('click', toggle); tray.on('right-click', () => showMenu({ at: screen.getCursorScreenPoint() }));
-  } else if (process.env.BLOB_SCENE) require(process.env.BLOB_SCENE)({ offer, large, library, nearby, getReach: () => reach, getFiles: () => files, app, store, S, float, panel, menu, words, board, act, marks, openBoard, ask, speakUp, startTalk, goTo, pointAt, brain, ears, speaker, clock, tasks, voice, FROM, ring, roam, heard, full, state: () => ({ talking, asleep, looking, by: voice.by }), tells: () => { telling = true; }, openPanel, news, tellNews, picked, rows, closePanel, showMenu, changed, tellAll, screen, BrowserWindow });
+  } else if (process.env.BLOB_SCENE) require(process.env.BLOB_SCENE)({ setUp, openSetup, getSetup: () => setup, offer, hands, apps, frame, ink, watching, see: (b) => { seenOn = { pic: { width: 1000, height: 1000 }, ...b }; }, getDriver: () => driver, sight, large, library, nearby, getReach: () => reach, getFiles: () => files, getCrew: () => crew, words, bubbles: () => { telling = true; tellWords(); }, app, store, S, float, panel, menu, words, board, act, marks, openBoard, ask, speakUp, startTalk, goTo, pointAt, brain, ears, speaker, clock, tasks, voice, FROM, ring, roam, heard, full, state: () => ({ talking, asleep, looking, by: voice.by }), tells: () => { telling = true; }, openPanel, news, tellNews, picked, rows, closePanel, showMenu, changed, tellAll, screen, BrowserWindow });
 });
 app.on('window-all-closed', () => {}); // it stays in the tray
-let sent = false; app.on('before-quit', (e) => { if (sent || !tasks || !tasks.going.size) return; e.preventDefault(); sent = true; Promise.race([tasks.flush(), wait(3000)]).finally(() => app.quit()); });
-app.on('will-quit', () => { if (doorway) doorway.close(); if (toRidge) toRidge.close(); globalShortcut.unregisterAll(); if (brain) brain.end(); if (ears) ears.end(); full.end(); if (speaker) speaker.end(); });
+let sent = false; app.on('before-quit', (e) => { if (crew) crew.end(); if (sent || !tasks || !tasks.going.size) return; e.preventDefault(); sent = true; Promise.race([tasks.flush(), wait(3000)]).finally(() => app.quit()); });
+app.on('will-quit', () => { if (doorway) doorway.close(); if (toRidge) toRidge.close(); globalShortcut.unregisterAll(); if (brain) brain.end(); if (ears) ears.end(); full.end(); if (speaker) speaker.end(); if (driver) driver.stop(); hands.end(); });

@@ -5,7 +5,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const { python } = require('./env');
 
-const REST = 4 * 60000, NEEDS = 'Talking needs a short setup first: open “Set up talking” in Blob’s folder.';
+const REST = 4 * 60000, NEEDS = 'Talking needs a short setup first. It is in Settings, under “Set up”.';
 
 class Ears {
   constructor({ settings, tell, start = spawn }) { Object.assign(this, { settings, tell, start }); this.proc = null; this.on = false; this.bits = new Map(); }
@@ -42,8 +42,8 @@ class Ears {
   hear(m) {
     if (m.name !== undefined) { this.rest(); if (m.stop) this.tell('stop', { text: m.text }); else if (m.name) this.tell('called', { from: m.id }); else if (m.text !== undefined) { const { sure, began } = this.bits.get(m.id) || {}; this.tell('over', { text: m.text, from: began ?? m.id, sure: sure !== false }); } return; }
     if (!this.on) return;
-    if (m.partial !== undefined) this.tell('partial', m.partial);
-    else if (m.text !== undefined) { this.on = false; this.rest(); this.tell('text', m.text); }
+    if (m.partial !== undefined) this.tell('partial', m.partial, !!m.faint);
+    else if (m.text !== undefined) { this.on = false; this.rest(); this.tell('text', m.text, m.maybe || ''); }
     else if (m.error) { this.on = false; this.rest(); this.tell('error', /No module|No such file|not exist|not found/i.test(m.error) ? NEEDS : m.error); }
   }
   // While it listens for its name it stays; otherwise it leaves after a few minutes.
@@ -51,4 +51,4 @@ class Ears {
   end() { const p = this.proc; this.proc = null; this.on = false; clearTimeout(this.timer); if (p) { try { p.stdin.end(); } catch {} try { p.kill(); } catch {} } }
 }
 
-module.exports = { Ears };
+module.exports = { Ears, NEEDS };

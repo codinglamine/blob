@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Stage</title>
+<style>
+@font-face { font-family: SF; font-weight: 1 449; src: local('SF Pro Text Regular'), local('SFProText-Regular'); } @font-face { font-family: SF; font-weight: 450 599; src: local('SF Pro Text Medium'), local('SFProText-Medium'); } @font-face { font-family: SF; font-weight: 600 900; src: local('SF Pro Text Semibold'), local('SFProText-Semibold'); } @font-face { font-family: SFD; font-weight: 600 900; src: local('SF Pro Display Bold'), local('SFProDisplay-Bold'); }
+* { box-sizing: border-box; } html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ground, #dbe8ff); font: 400 17px/1.6 SF, sans-serif; color: #23262d; cursor: none; }
+.win { position: absolute; left: var(--x, 392px); top: var(--y, 196px); width: var(--w, 640px); height: var(--h, 688px); border-radius: 46px; corner-shape: superellipse(1.71); background: #fff; overflow: hidden; display: none; box-shadow: 0 24px 60px -30px rgba(20, 40, 90, .35); } .on { display: block; }
+.roll { height: 100%; overflow: hidden; padding: 44px 52px 420px; } h1 { margin: 0 0 18px; font: 700 34px/1.12 SFD, SF, sans-serif; letter-spacing: -.01em; color: #0b0c0f; } p { margin: 0 0 16px; text-wrap: pretty; } .sum { font-size: 23px; font-weight: 600; color: #0b0c0f; }
+.ex { display: grid; grid-template-columns: 34px 1fr; gap: 4px 10px; margin: 0 0 26px; font-size: 19px; } .ex b { color: #0b0c0f; } .ex i { grid-column: 2; font: italic 500 23px/1.4 'Cambria Math', Cambria, serif; color: #0b0c0f; } .ex hr { grid-column: 2; width: 100%; margin: 20px 0 0; border: 0; border-top: 1.5px solid #dfe3ea; }
+</style>
+<section class="win" id="sky"><div class="roll"><h1>Why the sky is blue</h1>
+<p>Sunlight looks white, but it holds every colour. On its way down it meets the molecules of the air, which are far smaller than the waves of the light.</p>
+<p>Small things scatter short waves much more than long ones. Blue has a short wave and red a long one, and the difference goes by the fourth power:</p>
+<p class="sum">(700 ÷ 480)⁴ ≈ 4.5</p>
+<p>Violet has an even shorter wave. The sun sends less of it, and our eyes see it less well, so the sky doesn’t look violet.</p>
+<p>In the evening the light crosses more air. Most of the blue is gone before it reaches you, and what is left is orange and red.</p>
+<p>On the Moon there is no air at all. The sky there is black, even at noon.</p>
+<p>Clouds are made of drops that are much larger than the waves of the light. They scatter every colour the same, and that is why they look white.</p>
+<p>A very thick cloud lets little light through, so its underside looks grey.</p></div></section>
+<section class="win" id="sheet"><div class="roll"><h1>Exercises, page 12</h1>
+<div class="ex"><b>1.</b><span>Solve the equation.</span><i>x² − 9 = 0</i><hr></div>
+<div class="ex"><b>2.</b><span>Solve the equation. Show your working.</span><i>2x² − 5x − 3 = 0</i><hr></div>
+<div class="ex"><b>3.</b><span>For which values of k does this have one solution?</span><i>x² + kx + 16 = 0</i><hr></div></div></section>
+</html>

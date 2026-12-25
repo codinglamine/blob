@@ -9,7 +9,7 @@ class PlaceMap {
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }; this.make = el;
     this.id = id; this.at = [0.5, 0.5]; this.z = 3; this.pieces = new Map(); this.pins = []; this.rows = []; this.on = 0;
     this.el = el('section', 'around'); this.box = el('div', 'map wait'); this.sky = el('div', 'tiles'); this.top = el('div', 'pins'); this.list = el('ol', 'spots'); const zoom = el('div', 'zoom');
-    for (const [say, by, d] of [['Closer', 1, 'M12 6v12M6 12h12'], ['Further away', -1, 'M6 12h12']]) { const b = el('button', 'ib'); b.type = 'button'; b.title = say; b.setAttribute('aria-label', say); b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`; b.onclick = () => this.go(this.at, this.z + by, 220); zoom.append(b); }
+    for (const [say, by, d] of [['Closer', 1, 'plus'], ['Further away', -1, 'minus']]) { const b = el('button', 'ib'); b.type = 'button'; b.title = say; b.setAttribute('aria-label', say); b.append(iconOf(d)); b.onclick = () => this.go(this.at, this.z + by, 220); zoom.append(b); }
     this.box.append(this.sky, this.top, zoom, el('small', '', '© OpenStreetMap')); this.el.append(this.box, this.list);
     let from = null; const box = this.box;
     box.addEventListener('pointerdown', (e) => { if (e.button || e.target.closest('button')) return; box.setPointerCapture(e.pointerId); from = [e.clientX, e.clientY]; cancelAnimationFrame(this.run); box.classList.add('held'); });

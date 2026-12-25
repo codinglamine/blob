@@ -43,9 +43,12 @@ RATE = 16000                    # samples a second: what the models were trained
 PAUSE = 0.28                    # seconds of quiet after which what you said until then stays as it is
 BREATH = 0.45                   # seconds between two words: a new part begins, and that may be somebody else
 AFTER_ALL = 0.28                # the same after a finished sentence: somebody else often begins right there
-SOFT = 0.38                     # of how loud you are: softer than this isn't you
+SOFT = 0.38                     # of how loud you are: softer than this may be somebody else. It stays, and Claude hears that it was soft
+FAR = 0.15                      # softer than this is a video in the background: only that is left out
+SHOUT = 0.25                    # louder than anybody talks to a PC: then how loud it was says nothing about who you are
 PIECE = 9                       # seconds: longer than this, and it is cut at the next pause. So a long story stays quick
 LEAVE = 12 * 60                 # seconds without a word: the big model goes, and its memory comes back
+STAY, ROOM = 60 * 60, 4e9       # with this much memory free nobody misses it: then it stays longer, and he hears you at once
 CALL = " Hey Blob"              # its name
 HEY, BLOB = -9.0, -6.0          # how well a sound must fit the two words (see fits). Tried out on 252 recordings in six voices
 # How the tiny listener spells the name, in all kinds of accents. Too many things sound like this: that is why it is checked.
@@ -132,12 +135,23 @@ def spellings(tokens):
     return path
 
 
+def free():
+    """How much memory this PC has left, in bytes."""
+    try:
+        import ctypes
+        m = (ctypes.c_uint64 * 8)()                             # MEMORYSTATUSEX: its size stands in the first half of the first number
+        m[0] = 64
+        return m[2] if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) else 0
+    except Exception:
+        return 0
+
+
 def tidy():
     """Nobody has talked for a while: the big model goes. It is back in a few seconds, and it starts to load the moment you call."""
     while True:
         time.sleep(30)
         with loading:
-            if "words" in loaded and not talk.on and time.monotonic() - used > LEAVE:
+            if "words" in loaded and not talk.on and time.monotonic() - used > (STAY if free() > ROOM else LEAVE):
                 del loaded["words"]
                 gc.collect()
 
@@ -147,25 +161,27 @@ def sound(pieces):
     return np.frombuffer(b"".join(pieces), dtype=np.int16).astype(np.float32) / 32768.0
 
 
-def recognise(m, audio, near=None):
-    """The words in a piece of sound. With near: in parts, each with how loud it was (see apart)."""
+def recognise(m, audio, parts=False):
+    """The words in a piece of sound. With parts: taken apart, each with how loud it was."""
     global used
     used = time.monotonic()
     s = m.create_stream()
-    s.accept_waveform(RATE, audio if near is None else louder(audio))     # who said it is judged by the volume it came in
+    s.accept_waveform(RATE, louder(audio) if parts else audio)     # who said it is judged by the volume it came in
     m.decode_stream(s)
     text = s.result.text.strip()
     if text.lower().strip(" .!?,") in EMPTY:
         text = ""
-    return text if near is None else apart(list(s.result.tokens), list(s.result.timestamps), audio, near) if text else []
+    if not parts:
+        return text
+    return apart(list(s.result.tokens), list(s.result.timestamps), audio) if text else []
 
 
-def apart(tokens, times, audio, near):
+def apart(tokens, times, audio):
     """The words in parts, to find out which are yours and which are a video or somebody else in the room.
 
     The model writes down every voice it hears, also one that is twenty times softer than yours: "What's my brief today? Let's
-    keep that." So the words are taken apart where there is a pause between them, and a part that is far softer than your
-    loudest one isn't yours. near["loud"]: how loud that was, also in the pieces before this one.
+    keep that." So the words are taken apart where there is a pause between them, each part with how loud it was and whether it
+    lasted half a second: a bump on the desk is no voice. Whose they are is judged later, over everything that was said (judged).
     """
     parts = []                                              # [first, last, the words]
     for word, t in zip(tokens, times):
@@ -178,15 +194,31 @@ def apart(tokens, times, audio, near):
     loud = levels(audio)
     for p in parts:
         here = loud[max(0, int((p[0] - 0.1) * 20)):int((p[1] + 0.35) * 20) + 1]
-        p.append(float(np.percentile(here, 75)) if len(here) else 0.0)
-        if len(here) > 9:                                   # half a second at least: a bump on the desk is no voice
-            near["loud"] = max(near.get("loud", 0.0), p[3])
-    return [(p[3], p[2].strip()) for p in parts]
+        p += [float(np.percentile(here, 75)) if len(here) else 0.0, len(here) > 9]
+    return [(p[3], p[2].strip(), p[4]) for p in parts]
 
 
-def yours(parts, near):
-    """What you said: without the parts that are much softer than you."""
-    return " ".join(text for loud, text in parts if text and loud >= near.get("loud", 0.0) * SOFT)
+def judged(parts):
+    """Every part with what it is: "you", "maybe" (much softer than the rest) or "not" (a video far away).
+
+    Your words must never get lost, and how loud somebody is says little: you walk away from the PC, or somebody screams. So
+    the measure is not the loudest sound but the loudest voice that said a good part of it (a fifth of the letters at least). When
+    that one is louder than anybody talks to a PC, nobody is judged by it. And when most of it would go, nothing goes.
+    """
+    parts = [p for p in parts if p[1]]
+    size = [sum(c.isalnum() for c in text) for _, text, _ in parts]
+    you, sofar = 0.0, 0
+    for (loud, _, long), n in sorted(zip(parts, size), key=lambda x: -x[0][0]):
+        sofar += n
+        if long and sofar * 5 >= sum(size):
+            you = loud
+            break
+    if you > SHOUT:
+        you = 0.0
+    far = [loud < you * FAR for loud, _, _ in parts]
+    if sum(n for n, f in zip(size, far) if f) * 2 >= sum(size):
+        far = [False] * len(parts)
+    return [("not" if f else "maybe" if loud < you * SOFT else "you", text) for (loud, text, _), f in zip(parts, far)]
 
 
 def steps(m, audio):
@@ -220,7 +252,6 @@ class Talk:
         self.mine, self.on, self.pieces = mine, True, []
         self.done, self.start = [], 0           # what won't change any more, and how many pieces that was
         self.open, self.seen = [], 0            # the words after that, and how many pieces they were made from
-        self.near = {}                          # how loud you are
         self.lock = threading.Lock()            # one look at a time
 
     def look(self, last=False):
@@ -231,17 +262,25 @@ class Talk:
             audio = sound(self.pieces[self.start:n])
             if n == self.seen or last and self.seen and self.quiet_since(self.seen, n):
                 return False                    # nothing was said after the last look
-            self.open, self.seen = recognise(m, audio, self.near) if len(audio) > RATE * 0.3 else [], n
+            self.open, self.seen = recognise(m, audio, True) if len(audio) > RATE * 0.3 else [], n
             if not last and len(audio) > RATE * PIECE and paused(audio):
                 self.done, self.start, self.open = self.done + self.open, n, []
             return self.text() != before
 
     def text(self):
-        return yours(self.done + self.open, self.near)      # judged again each time: somebody may have talked before you did
+        return " ".join(text for who, text in judged(self.done + self.open) if who != "not")      # judged again each time: somebody may have talked before you did
+
+    def maybe(self):
+        """The words that were much softer than the rest. Claude gets to hear that, and sees for itself whether they belong to it."""
+        return " ".join(text for who, text in judged(self.done + self.open) if who == "maybe")
+
+    def faint(self):
+        """Are the newest words soft ones? Then they are no reason to go on waiting for you."""
+        return [who for who, _ in judged(self.done + self.open)][-1:] not in ([], ["you"])
 
     def quiet_since(self, a, b):
         rest = levels(sound(self.pieces[a:b]))
-        return len(rest) == 0 or rest.max() < max(0.006, np.percentile(levels(sound(self.pieces[self.start:b])), 90) * 0.3)
+        return len(rest) == 0 or rest.max() < max(0.006, min(0.012, np.percentile(levels(sound(self.pieces[self.start:b])), 90) * 0.3))      # after a scream your voice isn't silence
 
     def follow(self):
         """While you talk: the words so far, about three times a second."""
@@ -253,7 +292,7 @@ class Talk:
                     continue
                 t = time.monotonic()
                 if self.look() and self.on and turn == self.mine and self.text():
-                    tell(partial=self.text())
+                    tell(partial=self.text(), faint=self.faint())
                 time.sleep(min(0.8, time.monotonic() - t))      # leave the PC some air
         except Exception as e:
             if turn == self.mine:
@@ -265,7 +304,7 @@ class Talk:
         try:
             self.look(last=True)
             if turn == self.mine:
-                tell(text=self.text())
+                tell(text=self.text(), maybe=self.maybe())
         except Exception as e:
             tell(error=f"That could not be written down: {e}"[:300])
 
@@ -285,7 +324,7 @@ def paused(audio):
     """Has it been quiet for a moment, after something was said?"""
     loud, n = levels(audio), int(PAUSE * RATE / 800)
     top = np.percentile(loud, 90) if len(loud) else 0
-    return len(loud) > n and top > 0.004 and loud[-n:].max() < max(0.004, top * 0.3)
+    return len(loud) > n and top > 0.004 and loud[-n:].max() < max(0.004, min(0.02, top * 0.3))
 
 
 # --- Its name -----------------------------------------------------------------------------------------------

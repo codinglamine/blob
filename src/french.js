@@ -94,9 +94,11 @@ const SAYS = {
   sayit: ['Say “IT”, and it’s done.', 'Dis « IT », et c’est fait.'],
   sent: ['Sent.', 'C’est envoyé.'], deleted: ['Gone.', 'C’est supprimé.'], done: ['Done.', 'C’est fait.'], nobrief: ['I can’t get to your brief. It lives in Ridge: is it open?', 'Je n’arrive pas à lire ton brief. Il est dans Ridge : est-ce qu’il est ouvert ?'], noted: ['It’s in your notes.', 'C’est dans tes notes.'],
   saved: ['It’s in your Downloads.', 'C’est dans tes téléchargements.'],
+  paste: ['It’s copied. Paste it in Claude.', 'C’est copié. Colle-le dans Claude.'], opening: ['Opening', 'J’ouvre'], noapp: ['I can’t find a program by that name.', 'Je ne trouve pas ce programme.'], nohands: ['That is turned off in my settings, under Use your screen.', 'C’est désactivé dans mes réglages, sous Use your screen.'],
   notab: ['I can’t find that tab.', 'Je ne trouve pas cet onglet.'], noridge: ['Ridge isn’t open.', 'Ridge n’est pas ouvert.'],
+  web: ['Let me look that up.', 'Je cherche ça.'], look: ['Let me look in IT.', 'Je regarde dans IT.'], files: ['Let me look in your files.', 'Je regarde dans tes fichiers.'], map: ['Let me look at the map.', 'Je regarde la carte.'], check: ['One moment, I’ll check.', 'Un instant, je vérifie.'],
   there: ['', 'Me voilà.'], already: ['', 'J’y suis déjà.'], screen: ['I only see one screen.', 'Je ne vois qu’un seul écran.'],
 };
 const WORDS = { send: ['send it', 'envoie'], delete: ['delete it', 'supprime'], do: ['do it', 'fais-le'] };
-const say = (what, lang) => (SAYS[what] || [''])[lang === 'fr' ? 1 : 0], sayIt = (word, lang) => say('sayit', lang).replace('IT', WORDS[word][lang === 'fr' ? 1 : 0]);
-module.exports = { bare, both, langOf, command, dates, say, sayIt };
+const say = (what, lang) => (SAYS[what] || [''])[lang === 'fr' ? 1 : 0], sayIt = (word, lang) => say('sayit', lang).replace('IT', WORDS[word][lang === 'fr' ? 1 : 0]), sayIn = (where, lang) => say('look', lang).replace('IT', where);
+module.exports = { bare, both, langOf, command, dates, say, sayIt, sayIn };

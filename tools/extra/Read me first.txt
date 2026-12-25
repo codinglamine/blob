@@ -1,10 +1,10 @@
 Blob
 
-1. Install Claude Code and sign in there with your own account: https://claude.com/claude-code
+1. You need your own Claude account, Pro or higher.
 2. Put this folder somewhere it can stay, then open Blob.exe.
    Windows may say it doesn't know this app, because it isn't signed. "More info", then "Run anyway".
-3. To talk with him: open "Set up talking". It needs Python 3.10 or newer and downloads about 800 MB.
-   Without it everything else works.
+3. A window gets what is missing: Claude Code, signing in, and what he needs to hear you (about 800 MB, you can skip that).
+   If it doesn't work for the last one, open "Set up talking" in this folder instead.
 
 Click him to ask something. Right-click him for the menu. Questions go to Claude and count for your own account there.
 

@@ -27,9 +27,9 @@ test('it reads along sentence by sentence, and leaves code and links out', () =>
 });
 test('signs are said as words', () => assert.equal(plain('x² = 9, so x = ±3 → done'), 'x squared equals 9, so x equals plus or minus 3, done'));
 test('the other programs can only say what they may, and nobody waits for one that isn’t there', async () => {
-  const name = 'blob-test-' + process.pid, got = [], d = door(name, { talk: () => got.push('talk'), open: () => got.push('open'), ask: (t, s) => got.push([t, s]) }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const c = net.connect('\\\\.\\pipe\\' + name); c.write('{"do":"talk"}\n{"do":"ask","text":" What is 7 ','utf8'); await wait(30); c.write('times 8? ","spoken":true}\nnonsense\n{"do":"quit"}\n{"do":"ask"}\n[1]\n{"do":"open"}\n'); await wait(60);
-  assert.deepEqual(got, ['talk', ['What is 7 times 8?', true], 'open']); c.end(); d.close();
+  const name = 'blob-test-' + process.pid, got = [], d = door(name, { talk: () => got.push('talk'), open: () => got.push('open'), stop: (id) => got.push(['stop', id]), ask: (t, s) => got.push([t, s]) }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const c = net.connect('\\\\.\\pipe\\' + name); c.write('{"do":"talk"}\n{"do":"ask","text":" What is 7 ','utf8'); await wait(30); c.write('times 8? ","spoken":true}\nnonsense\n{"do":"quit"}\n{"do":"ask"}\n[1]\n{"do":"open"}\n{"do":"crew-stop"}\n{"do":"crew-stop","id":"a1"}\n'); await wait(60);
+  assert.deepEqual(got, ['talk', ['What is 7 times 8?', true], 'open', ['stop', 'a1']]); c.end(); d.close();
   const t0 = Date.now(); assert.equal(await new Line('nobody-' + process.pid).ask({ do: 'timers' }), null); assert.ok(Date.now() - t0 < 300);
   const heard = [], other = net.createServer((x) => { x.on('error', () => {}); x.on('data', (m) => { x.write('{"by":"itself","open":false}\n{"ok":true,"timers":[]}\n'); }); }).listen('\\\\.\\pipe\\' + name + 'b'); await wait(20);
   let gone = 0; const l = new Line(name + 'b', { on: (m) => heard.push(m.open), gone: () => gone++ }); assert.deepEqual(await l.ask({ do: 'timers' }), { ok: true, timers: [] }); assert.deepEqual(heard, [false]); l.close(); await wait(40); assert.equal(gone, 1); other.close();

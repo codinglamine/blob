@@ -194,12 +194,15 @@ const GOAL = 0.1; let you = Number(localStorage.getItem('you')) || 0, guess = 0;
 const times = () => Math.min(40, Math.max(1, GOAL / Math.max(you || guess, 0.0025)));
 function learn(m) { // you have finished: how loud was that?
   const l = (m.raws || []).sort((a, b) => a - b); m.raws = []; if (l.length < 8) return;
-  const now = l[Math.floor(l.length * 0.7)]; if (you && now < you * 0.4) return; // much softer than you: somebody else, or you are far away. That goes slowly
-  you = you ? you * 0.6 + now * 0.4 : now; localStorage.setItem('you', String(you));
+  let now = l[Math.floor(l.length * 0.7)]; now = Math.min(now, you ? you * 1.6 : 0.2); // a scream isn't you
+  const k = !you ? 1 : now < you * 0.4 ? 0.1 : 0.4; // much softer than you: somebody else, or you are far away. That goes slowly
+  you = you * (1 - k) + now * k; localStorage.setItem('you', String(you));
 }
 let mic = null, want = 'off', told = false; // off | talk | name | over (it is speaking, and you may cut in)
 let patience = QUIET; // how long you may be silent before it thinks you are done; main.js sets it by what you said last
-app.on('patience', (ms) => { patience = ms; if (mic) mic.word = performance.now(); }); // it comes with every new word
+// It comes with every new word. New words are the best sign that you are still talking, however soft: then the last sound there was, was you.
+app.on('patience', (ms) => { patience = ms; if (!mic) return; const t = mic.word = performance.now(); mic.spoke ||= t; mic.last = Math.max(mic.last, mic.any || 0); });
+const usual = () => Math.max(GOAL, you * times()); // how loud you are most of the time, the way it is measured below
 // Somebody speaks while it speaks: it lowers its voice at once, and is quiet for good when it was really you.
 // Often it was itself. Its voice comes out of the speakers and back into the microphone, torn to pieces by what should take echoes
 // away, and the speech model then makes up words for it ("You look at my"). Words can't tell the two apart, but this can: when it
@@ -222,12 +225,13 @@ function b64(floats) { // the sound as whole numbers, packed as text
 }
 function joined(list) { const out = new Float32Array(list.reduce((n, a) => n + a.length, 0)); let at = 0; for (const a of list) { out.set(a, at); at += a.length; } return out; }
 
+let plain = false; // taking out what the PC plays gave no sound at all: then without it
 async function openMic() {
   if (mic) return;
   const mine = mic = { start: performance.now(), spoke: 0, last: 0, levels: [], past: [], n: 0, bit: null, proved: -1e6 };
   try {
     // all: what this PC plays is taken out of what the microphone hears, whichever program it comes from: a video, music, somebody in a call.
-    const how = { channelCount: 1, echoCancellation: { ideal: 'all' }, noiseSuppression: true, autoGainControl: false };
+    const how = { channelCount: 1, echoCancellation: plain ? true : { ideal: 'all' }, noiseSuppression: true, autoGainControl: false };
     mine.stream = await navigator.mediaDevices.getUserMedia({ audio: how });
     // Listening through Bluetooth earphones makes everything you hear on them sound like a phone call: use the PC's own microphone.
     if (/hands-free|bluetooth|airpods|buds/i.test(mine.stream.getAudioTracks()[0].label)) {
@@ -259,10 +263,15 @@ function floor(m, loud) { m.levels.push(loud); if (m.levels.length > 60) m.level
 function heard(m, piece) {
   m.beat = performance.now();
   let sum = 0; for (const v of piece) sum += v * v;
+  // A microphone that works never gives exactly nothing, not even in a silent room. A second of that: open it again, the simple way. Once.
+  if (sum) m.alive = true; else if (!m.alive && !plain && (m.dead = (m.dead || 0) + 1) > 10) { plain = true; const { short } = m; app.send('mic', { dead: true }); shut(m); mic = null; openMic().then(() => { if (mic) mic.short = short; }); return; }
   const raw = Math.sqrt(sum / piece.length); if (!you && raw > 0.003) guess = Math.max(raw, guess * 0.997);
   const up = times(), loud = raw * up; if (up > 1) for (let i = 0; i < piece.length; i++) piece[i] *= up;
   const t = performance.now(), low = Math.min(0.03, floor(m, loud));
-  const own = want === 'talk' ? (m.own || 0) * 0.38 : 0, voice = loud > (want === 'over' ? Math.max(0.012, low * 3, echoes(), you ? GOAL * 0.35 : 0) : want === 'name' ? Math.max(0.005, Math.min(0.014, low) * 2) : Math.max(0.007, low * 2.2, own)); // own: much softer than you is not you
+  // own: much softer than you may be somebody else, so that alone is no reason to go on waiting. But a scream doesn't put the bar out of
+  // your reach (usual), and while it listens on after an answer you may sit a lot further away than you usually do (least).
+  const own = want === 'talk' ? Math.max(Math.min(m.own || 0, usual() * 1.2) * 0.38, m.spoke ? 0 : m.least || 0) : 0, voice = loud > (want === 'over' ? Math.max(0.012, low * 3, echoes(), you ? GOAL * 0.35 : 0) : want === 'name' ? Math.max(0.005, Math.min(0.014, low) * 2) : Math.max(0.007, low * 2.2, own));
+  if (loud > Math.max(0.007, low * 2.2)) m.any = t;
   if (voice && want === 'talk') { (m.raws ||= []).push(raw); const k = loud > m.own ? 0.1 : 0.02; m.own = m.own ? m.own * (1 - k) + loud * k : loud; } // it hardly goes down: else a video in the background would soon count as you
   if (voice) { m.last = t; m.run = (m.run || 0) + 1; } else m.run = 0;
   if (want === 'talk') {
@@ -271,7 +280,8 @@ function heard(m, piece) {
     face.hear(level); app.send('level', level);
     if (m.run >= (m.named ? 3 : 2)) m.spoke = m.spoke || t; // the end of its name isn't a question yet
     // Done is: nothing loud for a while. Or, in a loud room, no new words for a while: a fan or a song may go on and on.
-    if (m.spoke ? t - m.last > patience || (m.word && t - m.word > patience + 1300) : t - m.start > (m.short === 'think' ? THINK : m.short ? AFTER : NOTHING)) app.send('quiet', { spoke: !!m.spoke });
+    // And something soft goes on? That may be you, further away: it waits a second longer, to see whether words come out of it.
+    if (m.spoke ? t - Math.max(m.last, m.any || 0) > patience || t - (m.word || m.last) > patience + 1300 : t - m.start > (m.short === 'think' ? THINK : m.short ? AFTER : NOTHING)) app.send('quiet', { spoke: !!m.spoke });
     else if (t - m.start > LONGEST) app.send('quiet', { spoke: true });
   } else if (want === 'name' || want === 'over') { // only short bits with a voice in them go on, and only to the program on this PC
     const cut = want === 'over'; m.past.push(piece); m.n++; if (m.past.length > PAST) m.past.shift();
@@ -306,7 +316,7 @@ app.on('ear', ({ to, back, spoke, short }) => {
   const t = performance.now(), talking = t - mic.last < 350;
   if (to === 'talk' && back !== undefined) for (const piece of since(mic, back)) app.send('sound', b64(piece));
   patience = QUIET;
-  Object.assign(mic, { own: short && !spoke ? GOAL : 0, word: 0, start: t, spoke: spoke ? t : 0, named: back !== undefined && !spoke, run: 0, bit: null, trial: null, proved: -1e6, began: null, back: 0, past: [], n: 0, short });
+  Object.assign(mic, { own: 0, least: short && !spoke ? usual() * 0.15 : 0, any: 0, word: 0, start: t, spoke: spoke ? t : 0, named: back !== undefined && !spoke, run: 0, bit: null, trial: null, proved: -1e6, began: null, back: 0, past: [], n: 0, short });
   if (spoke) mic.last = Math.max(mic.last, t - 700);
   // Do you go on talking after its name? Then it doesn't say "Yeah?".
   const m = mic; if (m.named && talking) setTimeout(() => { if (want === 'talk' && mic === m) app.send('mic', { open: true, talking: !!m.spoke || performance.now() - m.last < 300 }); }, 480); else app.send('mic', { open: true, talking });

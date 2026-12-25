@@ -20,6 +20,7 @@ function setup(settings = {}) {
   const b = new Brain({ settings: () => s, tell: (w) => happened.push(w), start, home: path.join(__dirname, '..', 'src') });
   return { b, made, happened, s };
 }
+const told = (p) => require('node:fs').readFileSync(p.args[p.args.indexOf('--system-prompt-file') + 1], 'utf8');
 const words = (m) => m.message.content.map((c) => c.text || c.type).join('\n');
 
 test('it may only search the web, and leaves nothing behind', () => {
@@ -62,8 +63,8 @@ test('the hint mark is counted and never shown', () => {
   assert.equal(b.chat.msgs.at(-1).hint, 3); assert.equal(b.chat.msgs.at(-1).text, 'Look at the root.');
 });
 test('hints off: the rule about exercises is not sent; a changed setting starts a new Claude', () => {
-  const { b, made, s } = setup({ hints: false }); b.warm(); assert.ok(!made[0].args.at(-1).includes('hints first'));
-  s.hints = true; b.warm(); assert.equal(made.length, 2); assert.ok(made[1].args.at(-1).includes('hints first'));
+  const { b, made, s } = setup({ hints: false }); b.warm(); assert.ok(!told(made[0]).includes('hints first'));
+  s.hints = true; b.warm(); assert.equal(made.length, 2); assert.ok(told(made[1]).includes('hints first'));
 });
 test('when it goes wrong it says so, in words that help', () => {
   const { b, made, happened } = setup();
@@ -87,4 +88,13 @@ test('the line hangs: it asks once more by itself, and a slow answer that has be
   assert.equal(b.chat.msgs.length, 1); assert.equal(b.chat.msgs[0].thumb, 't'); assert.match(words(made[1].told[0]), /image[\s\S]*Hi$/); await wait(160); assert.equal(made.length, 2); // only once
   made[1].text('Hello'); made[1].done(); assert.equal(happened.at(-1), 'answered'); assert.equal(b.chat.msgs.at(-1).text, 'Hello');
   b.ask({ text: 'And?' }); made[1].text('Well'); await wait(160); assert.equal(made.length, 2); assert.equal(b.draft, 'Well'); b.stop(true); await wait(120); assert.equal(made.length, 2); assert.ok(!b.busy);
+});
+
+test('Claude always starts: what it is told is too long for one line in Windows, so that stands in a file', () => {
+  let args; const io = () => Object.assign(new EventEmitter(), { setEncoding() {}, write() {}, end() {} }), all = { model: 'balanced', hints: true, steps: true, files: true, hands: true, character: 'sunny' };
+  const b = new Brain({ settings: () => all, friends: () => ({ notch: true, ridge: true }), notes: () => 'x'.repeat(9000), accounts: () => ['Gmail', 'Notion', 'Todoist'], tell() {}, start: (p, a) => { args = a; return Object.assign(new EventEmitter(), { stdout: io(), stderr: io(), stdin: io(), kill() {} }); }, home: path.join(__dirname, '..', 'src') });
+  b.warm(); assert.ok(args.join(' ').length < 4000, 'the line stays short'); const told = require('node:fs').readFileSync(args[args.indexOf('--system-prompt-file') + 1], 'utf8'); assert.ok(told.length > 32767); assert.ok(told.includes('x'.repeat(9000)));
+});
+test('only when Claude Code is not there does it say so', () => {
+  const { notStarted } = require('../src/env'); assert.match(notStarted({ code: 'ENOENT' }), /isn’t installed/); assert.match(notStarted({ code: 'ENAMETOOLONG' }), /didn’t start \(ENAMETOOLONG\)/);
 });

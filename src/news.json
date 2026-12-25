@@ -1,4 +1,51 @@
 [
+  { "v": "1.18.0", "day": "2026-12-25", "title": "He answers sooner", "wear": "headset", "new": [
+    "While you are still talking or typing, he already fetches what you will need: your list, your mail, his voice.",
+    "Ask what you have to do today, and he answers about two seconds sooner.",
+    "He waits less long after a whole question. Go on talking after a pause, and your question simply grows.",
+    "Looking something up takes a few seconds, so now he says at once what he is doing.",
+    "Has your PC memory to spare? Then he stays ready to hear you for an hour instead of twelve minutes.",
+    "With reading aloud off, he stopped listening after a spoken answer. That works again."
+  ] },
+  { "v": "1.17.1", "day": "2026-12-25", "title": "His agents in the notch", "wear": "glasses", "new": [
+    "With the newest notch on your PC, his agents show there: point at it, and see what each one is doing and how far it is.",
+    "Open an agent from the notch, or stop it there.",
+    "The settings talk about him the way the rest does: he, not it."
+  ] },
+  { "v": "1.17.0", "day": "2026-12-25", "title": "The right picture each time, and an easy start", "wear": "beret", "new": [
+    "He now chooses what explains it best: a drawing, a photo from the web, or 3D when you need to see the depth.",
+    "Drawings are solid shapes in clear colours, and the names stand beside things instead of over them.",
+    "“Show me how a rock falls off a cliff”: it falls at its true speed, with an arrow and the speed beside it.",
+    "3D models can be cut open, so you see what is inside a volcano or a cell.",
+    "Agents write in your language, also when the pages they read are in another one.",
+    "A word beside a line he draws on your screen no longer covers what you are reading.",
+    "New on a PC? A window gets what he needs, one thing at a time, with a button for each."
+  ] },
+  {"v": "1.16.0", "day": "2026-12-25", "title": "Agents that work while you go on, and a new look", "wear": "bow", "new": ["“Send an agent to find me three good microphones”: it goes off and works while you do something else. Two can work at the same time.", "Rest on him to see your agents: what each one is doing now, and how far it is.", "An agent can make a file for you: a PDF, or a page for Word. You find it in Documents, in the folder Blob.", "Ask what he could take off your plate, also from the morning brief, and he gives you cards with a button on each.", "He makes 3D models on the whiteboard. Turn them, take them apart, change them, or save them for a 3D printer.", "His drawings on your screen fit what they are around, and they move along when you scroll.", "Everything has the same round corners now, with colour on the cards and new icons.", "He can wear several things at once, and there is a Restart in his menu."]},
+  { "v": "1.15.1", "day": "2026-12-25", "title": "He answers again", "wear": "none", "new": [
+    "He said that Claude Code wasn’t installed while it was. The last update made what he tells Claude too long for Windows. That is fixed.",
+    "When Claude doesn’t start for another reason, he now says which one."] },
+  { "v": "1.15.0", "day": "2026-12-25", "title": "He points at things on your screen, and gets things made in Claude", "wear": "beret", "new": [
+    "Ask “where do I click?” or “circle the export button”, and he draws a ring round it on your screen, with a word beside it.",
+    "He can underline a line and draw an arrow too. While he talks, each one is drawn as his voice gets there.",
+    "You click right through his drawings. They go away when you click, scroll or type.",
+    "“Make me slides about cells”: he writes out the whole request, and Claude opens with it filled in. You press Enter there.",
+    "It works for slides, documents, spreadsheets, designs, whiteboards, dashboards, pages and 3D models."
+  ] },
+  { "v": "1.14.0", "day": "2026-12-25", "title": "He opens your programs, and he can use your screen", "wear": "glasses", "new": [
+    "“Open Spotify”, “switch to Word”: a program that is open comes to the front, and one that isn’t is started.",
+    "Ask for something in a program or on a site, and he clicks and types for you, step by step. A line around your screen shows that he is busy.",
+    "Esc stops him, and so does moving the mouse or saying “hey Blob”. He asks before he sends, deletes, posts or installs something.",
+    "He never pays, never fills in a password, and stays out of password keepers and terminals. You can turn this off in the settings.",
+    "Your accounts answer two to three times faster, and a slow one is no longer called disconnected."
+  ] },
+  { "v": "1.13.1", "day": "2026-12-25", "title": "He hears you again when it is loud, or when you move", "wear": "phones", "new": [
+    "Your words were thrown away after a loud scream, or when you walked away from the PC. How loud you are no longer decides that.",
+    "While new words come in he keeps listening, also when they are soft.",
+    "Soft words from somebody else may end up in your question again. Claude is told which ones they are and leaves them out.",
+    "After an answer, one loose word that nobody said no longer counts as a question, and “uh” and “um” are left out.",
+    "He no longer says that Notion or Gmail isn’t connected because the internet was gone for a moment."
+  ] },
   { "v": "1.13.0", "day": "2026-12-25", "title": "Places on a map, your mail as a list", "wear": "beret", "new": [
     "“Find a florist near me”: a map on the whiteboard with you on it, and a list with addresses, hours and phone numbers, the nearest first.",
     "It works for any place and any town, and “show me where I am” gives only the map. You can turn your location off in the settings.",

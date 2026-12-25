@@ -26,6 +26,26 @@ function make(page, options, web) {
   return w;
 }
 
+// --- The line around your screen while it uses it ---------------------------------------------------------
+class Frame {
+  show(display, color, dark) {
+    if (!this.win || this.win.isDestroyed()) { this.win = make('frame.html', { focusable: false }); this.win.setIgnoreMouseEvents(true); }
+    const w = this.win; this.on = true; w.ready.then(() => { if (!this.on || w.isDestroyed()) return; w.setBounds(display.bounds); w.showInactive(); w.tell('frame', { on: true, color, dark }); });
+  }
+  hide() { const w = this.win; this.on = false; if (!w || w.isDestroyed()) return; w.tell('frame', { on: false, color: '', dark: false }); setTimeout(() => { if (!this.on && !w.isDestroyed()) { w.destroy(); this.win = null; } }, 220); }
+}
+
+// --- What it draws on your screen, over the real thing (point.js) --------------------------------------------
+class Ink {
+  // pic: the picture Claude looked at. seen: which screen that is, so that the drawing can follow the page (ui/ink.js)
+  draw(display, shape, color, quiet, pic, seen) {
+    if (this.win && !this.win.isDestroyed() && this.on && this.on !== display.id) this.wipe(true); this.on = display.id; clearTimeout(this.end); const over = this.going; this.going = false;
+    if (!this.win || this.win.isDestroyed()) { this.win = make('ink.html', { focusable: false }); this.win.setIgnoreMouseEvents(true); }
+    const w = this.win; w.ready.then(() => { if (!this.on || w.isDestroyed()) return; if (over) w.tell('wipe'); w.setBounds(display.bounds); w.showInactive(); w.tell('ink', { shape, color, quiet, data: pic, source: seen }); });
+  }
+  wipe(now) { const w = this.win; if (!this.on) return; this.on = 0; if (!w || w.isDestroyed()) return; const go = () => { if (!w.isDestroyed()) w.destroy(); if (this.win === w) this.win = null; }; clearTimeout(this.end); if (now) return go(); this.going = true; w.tell('gone'); this.end = setTimeout(go, 200); }
+}
+
 // --- The blob --------------------------------------------------------------------------------------
 class Float {
   constructor(size, at) {
@@ -130,7 +150,7 @@ class Menu {
     const mine = ++this.turn, w = this.need();
     await w.ready;
     if (mine !== this.turn || w.isDestroyed()) return;
-    const height = items.reduce((h, i) => h + (i ? 32 : 9), 10), b = this.float.at, area = this.float.area();
+    const height = items.reduce((h, i) => h + (i ? (i.mates ? 38 + (i.mates.length > 3 ? 106 : 40 * i.mates.length) : 32) : 9), 10), b = this.float.at, area = this.float.area();
     let p, ox, oy;
     if (at) { p = places.menu(at, { width: MENU, height }, screen.getDisplayNearestPoint(at).workArea); ox = p.x < at.x ? '100%' : '0%'; oy = p.y < at.y ? '100%' : '0%'; } else {
       p = places.panel(b, this.float.r, { width: MENU, height }, area); ox = `${b.x - p.x}px`; oy = p.grow === 'up' ? '100%' : '0%';
@@ -266,6 +286,19 @@ class Large {
   close() { if (!this.open) return; this.open = false; const w = this.win; if (!w || w.isDestroyed()) return; w.tell('leave'); setTimeout(() => { if (!this.open && !w.isDestroyed()) w.destroy(); }, 130); } // it is seldom needed: gone, with its memory
 }
 
+// --- Setting up a new PC ------------------------------------------------------------------------------------
+// A window like any other: it is in the taskbar, and your browser may go in front of it while you sign in.
+class SetUp {
+  constructor() { this.win = null; this.open = false; }
+  async show(display, state) {
+    if (!this.win || this.win.isDestroyed()) { this.win = make('setup.html', { width: 520, height: 500, skipTaskbar: false, minimizable: true, title: 'Set up Blob' }); this.win.setAlwaysOnTop(false); this.win.on('closed', () => { this.open = false; }); }
+    const w = this.win, a = display.workArea, was = this.open; this.open = true; await w.ready; if (w.isDestroyed()) return; w.tell('setup', state);
+    if (was) return w.focus(); w.setBounds({ x: Math.round(a.x + (a.width - 520) / 2), y: Math.round(a.y + (a.height - 500) / 2), width: 520, height: 500 }); w.show(); w.focus(); w.tell('open');
+  }
+  tell(state) { if (this.open && this.win && !this.win.isDestroyed()) this.win.tell('setup', state); }
+  close() { if (!this.open) return; this.open = false; const w = this.win; if (!w || w.isDestroyed()) return; w.tell('leave'); setTimeout(() => { if (!this.open && !w.isDestroyed()) w.destroy(); }, 130); }
+}
+
 // --- Picking a part of the screen -------------------------------------------------------------------------
 // A sheet over the whole screen that you draw a box on. It gives the box, or nothing when you press Esc.
 // spot: you point at one place instead, and the ring that follows your pointer is as big as the blob.
@@ -280,4 +313,4 @@ function pick(display, spot) {
   });
 }
 
-module.exports = { Float, Panel, Menu, Words, Board, Large, pick, BLOB, PANEL, AIR };
+module.exports = { Frame, Ink, Float, Panel, Menu, Words, Board, Large, SetUp, pick, BLOB, PANEL, AIR };

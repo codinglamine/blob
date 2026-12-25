@@ -2,7 +2,7 @@
 // after the other. A line it can't read is left out, never run. You can draw on it too, right over everything.
 const $ = (id) => document.getElementById(id), list = $('list'), body = document.body;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let sheet = null, waiting = [], busy = 0, mine = [], lines = 0;
+let model = null, paper = null, models = [], sheet = null, waiting = [], busy = 0, mine = [], lines = 0;
 let sheets = [], things = [], part = '', side = 'left'; // what it can point at, under which title, and on which side of the blob this is
 
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -14,7 +14,7 @@ const range = (s) => { const m = /^(\S+?)(?:\.\.|,)(\S+)$/.exec(s); return m ? [
 
 // One line. It gives back how long it takes to draw, in ms.
 function draw(row) {
-  let col; if (!/^\s*math\b/i.test(row)) row = row.replace(/\s*@([a-z]+)\b/gi, (m, c) => { if (!INKS.includes(c)) return m; col = c; return ''; }); // its colour, wherever it stands
+  let col; if (!/^\s*math\b/i.test(row)) row = row.replace(/\s*@([a-z]+)\b/gi, (m, c) => { if (/^\s*solid\b/i.test(row)) { col = c.toLowerCase(); return ''; } if (!INKS.includes(c)) return m; col = c; return ''; }); // its colour, wherever it stands. A solid has more of them (PAINT in model.js)
   const cut = /^\s*math\b/i.test(row) ? row.lastIndexOf(' | ') : -1; // in maths a | can be part of it: only the last one with room round it counts
   let [head, ...labels] = (/^\s*math\b/i.test(row) ? (cut > 0 ? [row.slice(0, cut), row.slice(cut + 3)] : [row]) : row.split('|')).map((t) => t.trim());
   const m = /^(\w+)\s*(.*)$/.exec(head); if (!m) return 0;
@@ -29,6 +29,11 @@ function draw(row) {
   if (cmd === 'graph') { const a = args(), r = a.length && /\.\.|,/.test(a[0]) ? a.map(range) : null, v = r ? r.flat() : a.map((s) => sum(s)({})); if (!(v[1] > v[0])) throw new Error('no range'); sheet = new Sheet({ x0: v[0], x1: v[1], y0: v[2], y1: v[3], axes: true, pi: /pi|π/.test(rest), labels: [label, second] }); sheet.part = part; sheets.push(sheet); put(sheet.el).classList.add('come'); return 300; }
   if (cmd === 'sheet' || cmd === 'sketch') { const v = args().map((s) => sum(s)({})); const [x0, x1, y0, y1] = v.length >= 4 ? v : [0, v[0] || 100, 0, v[1] || 60]; if (!(x1 > x0 && y1 > y0)) throw new Error('no size'); sheet = new Sheet({ x0, x1, y0, y1 }); sheet.part = part; sheets.push(sheet); put(sheet.el); return 60; }
   if (cmd === 'slider') { const [name, a, b, c] = args(), from = sum(a)({}), to = sum(b)({}), start = c === undefined ? (from + to) / 2 : sum(c)({}), s = on().slide(name, from, to, start), e = make('label', 'slide come'), n = make('b', '', ''), i = make('input'), say = (v) => { n.textContent = `${name} = ${nice(Number(v.toFixed(2)))}`; }; Object.assign(i, { type: 'range', min: from, max: to, step: (to - from) / 200 }); i.value = start; i.oninput = () => { say(Number(i.value)); s.set(Number(i.value)); }; say(start); e.append(n, i); if (label) i.setAttribute('aria-label', label); put(e); return 260; }
+  if ((cmd === 'model' || cmd === 'paper') && !list.children.length && $('title').textContent === 'Whiteboard') $('title').textContent = rest || 'Whiteboard';
+  if (cmd === 'model') { sheet = null; model = new Model(rest || 'Model'); model.still = calm.matches; models.push(model); const own = model; own.el.querySelector('.stl').onclick = () => app.send('save', { kind: 'stl', name: own.title, data: stl(own.parts.map((p) => p.solid)) }); own.el.querySelector('.more').onclick = () => app.send('go-on', { kind: '3d', what: own.story() }); put(own.el); return 200; }
+  if (cmd === 'solid') { if (!model) draw('model Model'); const own = model; own.add(solidOf(rest), label || '', col); const it = own.parts[own.parts.length - 1]; it.row = `${label || 'part'}: ${rest}`; things.push({ name: label || rest, part, row: own.el, on: () => own.light(it) }); return 260; }
+  if (cmd === 'paper') { sheet = null; paper = new Paper(rest || 'Page'); const own = paper; put(own.el); own.el.querySelector('.docx').onclick = () => app.send('save', { kind: 'docx', name: own.title, data: own.rows() }); own.el.querySelector('.copy').onclick = () => { app.send('copy-page', { html: own.html(), text: own.plain() }); own.told('.copy', 'Copied'); }; own.el.querySelector('.more').onclick = () => app.send('go-on', { kind: 'doc', what: `Make this into a document:\n\n${own.plain()}` }); return 240; }
+  if (['head', 'para', 'item', 'step'].includes(cmd)) { if (!paper) draw('paper Page'); return paper.add(cmd, row.trim().replace(/^\w+\s*/, '')); }
   if (['picture', 'video', 'link'].includes(cmd)) return real(cmd, rest, label);
   if (cmd === 'places') { const id = Number((/^#(\d+)/.exec(rest) || [])[1]); if (!id) return 0; sheet = null; const m = new PlaceMap(id); put(m.el).classList.add('come'); m.el.dataset.real = id; maps.set(id, m); if (came.has(id)) m.fill(came.get(id)); return 320; }
   const s = on();
@@ -39,22 +44,23 @@ function draw(row) {
   if (cmd === 'slope') { s.slope(rest.replace(/\s+(dash|thin)$/, ''), col); return 450; }
   if (cmd === 'point') { const [x, y] = nums(); s.point(x, y, label, col); return 280; }
   if (['line', 'arrow', 'dash'].includes(cmd)) { s.poly(pairs(nums()), { label, col, arrow: cmd === 'arrow', dash: cmd === 'dash' }); return 480; }
-  if (cmd === 'poly') { s.poly(pairs(nums()), { label, col, close: true }); return 700; }
+  if (cmd === 'poly' || cmd === 'blob') { s.poly(pairs(nums()), { label, col, close: true, round: cmd === 'blob' }); return !s.axes && col ? 360 : 700; }
+  if (cmd === 'bend') { s.poly(pairs(nums()), { label, col, round: true }); return 600; }
   if (cmd === 'rect') { const [x, y, w, h] = nums(); s.poly([[x, y], [() => x() + w(), y], [() => x() + w(), () => y() + h()], [x, () => y() + h()]], { label, col, close: true }); return 600; }
   if (cmd === 'circle') { const [x, y, r] = nums(); s.circle(x, y, r, label, col); return 600; }
   if (cmd === 'arc') { const [x, y, r, a, b] = nums(); s.circle(x, y, r, label, col, a, b); return 480; }
   if (cmd === 'move') { // move rock X(t); Y(t); 0 4 | name
     const k = /^(rock|stone|ball|box|block|car)?\b\s*(.*)$/i.exec(rest), [fx, fy, t] = k[2].split(';').map((x) => x.trim()), [a, b] = (t || '0 3').split(/\.\.|\s+/).map(num), kind = { rock: 'rock', stone: 'rock', box: 'box', block: 'box', car: 'box' }[(k[1] || '').toLowerCase()] || 'ball';
-    s.mover(kind, fx, fy, a, b, label, col); if (/^\s*move\b/i.test(waiting[0] || '')) return 30; // the next one moves together with this one
-    const ms = s.play(calm.matches); if (!s.again) { s.again = make('button', 'again come'); s.again.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.200 3.300v9.400c0 .600.660.970 1.170.650l7.300-4.700a.770.770 0 0 0 0-1.300l-7.300-4.700a.770.770 0 0 0-1.170.650Z"/></svg>Play again'; s.again.addEventListener('click', () => { calm_(); s.play(calm.matches); }); put(s.again); } return ms + 350;
+    s.mover(kind, fx, fy, a, b, label, col, /speed|velocity/i.test(second || '')); if (/^\s*move\b/i.test(waiting[0] || '')) return 30; // the next one moves together with this one
+    const ms = s.play(calm.matches); if (!s.again) { s.again = make('button', 'again come'); s.again.innerHTML = iconText('play') + 'Play again'; s.again.addEventListener('click', () => { calm_(); s.play(calm.matches); }); put(s.again); } return ms + 350;
   }
   if (cmd === 'text') { const [x, y] = nums(); s.text(x, y, label || '', col); return 240; }
   return 0;
 }
 // --- Something real: a picture, a video, a page ---------------------------------------------------------------
 // "picture #3 periodic table | caption". The place is there at once; what goes in it comes a moment later (fill), or was there already.
-const came = new Map(), PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5.800v12.400c0 .800.870 1.280 1.550.850l9.700-6.200a1 1 0 0 0 0-1.700l-9.700-6.200a1 1 0 0 0-1.550.850Z"/></svg>', GO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h9v9M18 6 7 17"/></svg>';
-const PREV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>', NEXT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>';
+const came = new Map(), PLAY = iconText('play'), GO = iconText('away');
+const PREV = iconText('back'), NEXT = iconText('next');
 function real(cmd, rest, label) {
   const m = /^#(\d+)\s*(.*)$/.exec(rest); if (!m) return 0; const id = Number(m[1]); sheet = null; let e;
   if (cmd === 'picture') {
@@ -71,7 +77,8 @@ function fill(o) {
   const small = e.querySelector('small');
   if (e.matches('.pic')) {
     if (o.none) { e.classList.remove('wait'); e.classList.add('none'); small.textContent = 'I couldn’t find a good picture of this.'; return fit(); }
-    const i = e.querySelector('img'), next = new Image(); next.onload = () => { e.querySelector('.frame').style.aspectRatio = `${o.w} / ${o.h}`; i.src = o.data; e.classList.remove('wait'); e.classList.toggle('drawn', !!o.drawn); small.textContent = o.by || o.title; small.title = `${o.title}. Click to see where it comes from`; e.querySelector('.turn').hidden = o.n < 2; if (low) requestAnimationFrame(() => $('scroll').scrollTo({ top: 1e6, behavior: calm.matches ? 'auto' : 'smooth' })); fit(); }; next.src = o.data; return;
+    const i = e.querySelector('img'), next = new Image(); next.onload = () => { const f = e.querySelector('.frame'), r = o.w / o.h; f.style.aspectRatio = Math.max(1.22, Math.min(2.4, r)); if (!o.drawn && r < 1.2) { const b = f.querySelector('i') || f.insertBefore(make('i'), i); b.style.backgroundImage = `url(${o.data})`; } else f.querySelector('i')?.remove(); i.src = o.data; // always as wide as the rest. Beside a tall photo stands the photo itself, out of focus
+      e.classList.remove('wait'); e.classList.toggle('drawn', !!o.drawn); small.textContent = o.by || o.title; small.title = `${o.title}. Click to see where it comes from`; e.querySelector('.turn').hidden = o.n < 2; if (low) requestAnimationFrame(() => $('scroll').scrollTo({ top: 1e6, behavior: calm.matches ? 'auto' : 'smooth' })); fit(); }; next.src = o.data; return;
   }
   e.classList.remove('wait'); e.querySelector('b').textContent = o.title; small.textContent = o.by; if (o.data) { const i = make('img'); i.alt = ''; i.src = o.data; e.querySelector('.face').prepend(i); e.classList.add('has'); } fit();
 }
@@ -86,7 +93,7 @@ function find(name, where) {
   const all = [...things, ...sheets.flatMap((s) => s.things.map((t) => ({ ...t, sheet: s, part: s.part })))].filter((t) => !where || plainly(t.part || '').includes(plainly(where))), n = plainly(name), last = (f) => all.filter(f).pop();
   return last((t) => plainly(t.name) === n) || last((t) => t.tex && t.tex.replace(/\s/g, '') === name.replace(/\s/g, '')) || (n.length > 2 && (last((t) => plainly(t.name).startsWith(n)) || last((t) => ` ${plainly(t.name)} `.includes(` ${n} `)) || last((t) => ` ${n} `.includes(` ${plainly(t.name)} `))));
 }
-function calm_() { clearTimeout(off); for (const m of maps.values()) m.light(0); tipAt = null; $('tip').classList.remove('on'); for (const e of list.querySelectorAll('.hot')) e.classList.remove('hot'); for (const e of list.querySelectorAll('.dim')) e.classList.remove('dim'); }
+function calm_() { clearTimeout(off); for (const m of maps.values()) m.light(0); for (const m of models) m.light(null); tipAt = null; $('tip').classList.remove('on'); for (const e of list.querySelectorAll('.hot')) e.classList.remove('hot'); for (const e of list.querySelectorAll('.dim')) e.classList.remove('dim'); }
 function focus_(name, where) {
   if (!name) { calm_(); return 120; }
   const home = $('sheet').getBoundingClientRect(), xy = /^(-?[\d.]+)[ ,]+(-?[\d.]+)$/.exec(name); let t = find(name, where), p, lie = null;
@@ -120,10 +127,10 @@ function step() {
   if (busy || !waiting.length) return;
   const row = waiting.shift(); let ms = 0; const had = list.children.length;
   try { ms = draw(row); if (ms) lines++; } catch (e) { console.info('board: left out', row, e.message); }
-  if (ms) { body.classList.add('used'); body.classList.remove('free'); fit(); const el = list.lastElementChild; if (el && list.children.length > had && !el.matches('.around')) $('scroll').scrollTo({ top: 1e6, behavior: calm.matches ? 'auto' : 'smooth' }); if (el && !/^\s*focus\b/i.test(row)) { const b = el.getBoundingClientRect(); app.send('drew', { x: b.x + b.width / 2, y: b.y + b.height / 2 }); } }
+  if (ms) { body.classList.add('used'); body.classList.remove('free'); fit(); const el = list.lastElementChild; if (el && (list.children.length > had || (el.matches('.paper') && !el.contains(document.activeElement))) && !el.matches('.around')) $('scroll').scrollTo({ top: 1e6, behavior: calm.matches ? 'auto' : 'smooth' }); if (el && !/^\s*focus\b/i.test(row)) { const b = el.getBoundingClientRect(); app.send('drew', { x: b.x + b.width / 2, y: b.y + b.height / 2 }); } }
   busy = setTimeout(() => { busy = 0; step(); }, calm.matches ? 0 : waiting.length > 5 ? ms * 0.4 : ms * 0.85);
 }
-function wipe() { calm_(); for (const s of sheets) cancelAnimationFrame(s.frame); list.replaceChildren(); maps.clear(); sheet = null; sheets = []; things = []; part = ''; lines = 0; mine = []; ink(); $('title').textContent = 'Whiteboard'; body.classList.remove('used'); fit(); }
+function wipe() { calm_(); for (const s of sheets) cancelAnimationFrame(s.frame); list.replaceChildren(); maps.clear(); for (const m of models) m.end(); models = []; model = paper = null; sheet = null; sheets = []; things = []; part = ''; lines = 0; mine = []; ink(); $('title').textContent = 'Whiteboard'; body.classList.remove('used'); fit(); }
 function fit() { $('clear').hidden = $('ask').hidden = !lines && !mine.length; $('undo').hidden = !mine.length; app.send('tall', Math.ceil($('card').getBoundingClientRect().height)); }
 new ResizeObserver(() => fit()).observe($('card'));
 
@@ -132,7 +139,7 @@ let pen = null, onPic = null, from = [0, 0];
 const at = (e) => { const b = $('ink').getBoundingClientRect(); return [e.clientX - b.x, e.clientY - b.y]; };
 const smooth_ = (p) => p.length < 3 ? `M${p[0].join(' ')}L${p[p.length - 1].map((v) => v + 0.1).join(' ')}` : p.slice(1, -1).reduce((d, q, i) => `${d}Q${q[0].toFixed(1)} ${q[1].toFixed(1)} ${((q[0] + p[i + 2][0]) / 2).toFixed(1)} ${((q[1] + p[i + 2][1]) / 2).toFixed(1)}`, `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`);
 function ink() { $('ink').replaceChildren(...mine.map((p) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'path'); e.setAttribute('d', smooth_(p)); return e; })); }
-$('scroll').addEventListener('pointerdown', (e) => { if (e.button !== 0 || e.target.closest('.slide, .again, .page, .video, .turn, .pic small, .around')) return; onPic = e.target.closest('.pic:not(.wait, .none) .frame'); from = [e.clientX, e.clientY]; calm_(); $('scroll').setPointerCapture(e.pointerId); pen = [at(e)]; mine.push(pen); body.classList.add('used'); ink(); });
+$('scroll').addEventListener('pointerdown', (e) => { if (e.button !== 0 || e.target.closest('.slide, .again, .page, .video, .turn, .pic small, .around, .model, .paper')) return; onPic = e.target.closest('.pic:not(.wait, .none) .frame'); from = [e.clientX, e.clientY]; calm_(); $('scroll').setPointerCapture(e.pointerId); pen = [at(e)]; mine.push(pen); body.classList.add('used'); ink(); });
 $('scroll').addEventListener('pointermove', (e) => { if (!pen) return; for (const c of e.getCoalescedEvents ? e.getCoalescedEvents() : [e]) { const p = at(c), q = pen[pen.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 1.5) pen.push(p); } $('ink').lastElementChild.setAttribute('d', smooth_(pen)); });
 const lift = (e) => { if (!pen) return; pen = null; if (onPic && e && e.type === 'pointerup' && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 4) { mine.pop(); ink(); if (!mine.length && !lines) body.classList.remove('used'); app.send('large', Number(onPic.parentElement.dataset.real)); return; } // a click on a picture: large. A line over it: that is your pen
   app.send('mine', mine.length); fit(); };

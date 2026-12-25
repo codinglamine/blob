@@ -29,6 +29,7 @@ const twice = (half) => `${half}<g transform="translate(48 0) scale(-1 1)">${hal
 const SHADES = `<g class="bl-shades">${twice('<path class="sf" d="M24.200 17.950C19.500 16.700 13 16.300 8.200 16.900c-1.100.1-1.500.9-1.300 1.900l.3 1.300c.1.500.4.8.8 1C8.400 26.700 11.600 29.300 16 29.300c4.300 0 6.300-2.800 6.900-6.700.1-.8.500-1.100 1.300-1.100Z"/><path class="sl" d="M21.300 19.500c-3-.9-7-1.200-10.200-.9-.8.1-1.100.5-1 1.300.4 4.700 2.700 7.300 6 7.300 3.200 0 4.700-2.200 5.300-6.300.1-.7 0-1.200-.1-1.400Z"/>')}</g>`;
 const TACHE = `<g class="bl-tache">${twice('<path d="M24.100 28.900c-1.300-1.300-3.500-1.700-5.300-.7-1.900 1-3 2.700-5 2.800-1.200.1-2-.5-2.200-1.500-.1-.6-.9-.6-1 0-.4 2.500 1.900 4.500 5.200 4.500 3.900 0 7-1.300 8.300-2.900Z"/>')}</g>`;
 const LOWER = 5; // the mouth, under a moustache
+const wears = (w) => (Array.isArray(w) ? w : [w]).filter((k) => WEAR[k]), ON = ['phones', 'headset', 'bow', 'beret', 'cap']; // round the drop, the last one on top
 const wearSvg = (what) => (WEAR[what] ? `<g class="bl-wear ${what}">${WEAR[what].draw}</g>` : '');
 
 // On a dark colour the eyes are light.
@@ -52,7 +53,7 @@ function blobSvg(look, size = 26, floats = false) {
     + `<radialGradient id="${id}s"><stop offset=".55" stop-opacity=".3"/><stop offset=".76" stop-opacity=".12"/><stop offset=".9" stop-opacity=".03"/><stop offset="1" stop-opacity="0"/></radialGradient></defs>`
     + (floats ? `<ellipse class="bl-shadow" cx="24" cy="31.500" rx="23.500" ry="21.500" fill="url(#${id}s)"/>` : '')
     + `<path class="bl-deep" d="${d}" transform="translate(0 ${DEEP})"/><path class="bl-more"/><path class="bl-body" d="${d}" fill="url(#${id})"/>`
-    + `<g class="bl-face"><g class="bl-look">${blobFace(look, size)}</g><path class="bl-mouth" d="${mouthPath(MOUTHS.rest)}"${look.tache ? ` transform="translate(0 ${LOWER})"` : ''}/><g class="bl-hair">${look.tache ? TACHE : ''}</g><g class="bl-on-face">${WEAR[look.wear] && WEAR[look.wear].at === 'face' ? wearSvg(look.wear) : ''}</g></g><g class="bl-on-body">${WEAR[look.wear] && WEAR[look.wear].at !== 'face' ? wearSvg(look.wear) : ''}</g></svg>`;
+    + `<g class="bl-face"><g class="bl-look">${blobFace(look, size)}</g><path class="bl-mouth" d="${mouthPath(MOUTHS.rest)}"${look.tache ? ` transform="translate(0 ${LOWER})"` : ''}/><g class="bl-hair">${look.tache ? TACHE : ''}</g><g class="bl-on-face">${wears(look.wear).filter((w) => WEAR[w].at === 'face').map(wearSvg).join('')}</g></g><g class="bl-on-body">${ON.filter((w) => wears(look.wear).includes(w)).map(wearSvg).join('')}</g></svg>`;
 }
 
 function liveBlob(host, first, size) {
@@ -61,14 +62,14 @@ function liveBlob(host, first, size) {
   let look = { ...first }, q = new Liquid(look.shape), x = 0, y = 0, vx = 0, vy = 0, lean = [0, 0], gaze = [0, 0], raf = 0, last = 0, musing = 0, joys = 0, petted = 0;
   let wind = [0, 0], held = false; // how fast it is being pulled over the screen, in its own widths a second
   let more = 0, vmore = 0, wants = 0; // the little drop: how far out it is
-  let lips = MOUTHS.rest.slice(), mood = 'rest', brief = '', briefly = 0, warm = 0, loud = 0, saying = null, worn = null, wear = null, cups = []; // the mouth now, and what it wants: a mood, or something short that goes first
+  let lips = MOUTHS.rest.slice(), mood = 'rest', brief = '', briefly = 0, warm = 0, loud = 0, saying = null, worn = []; // the mouth now, and what it wants: a mood, or something short that goes first
   host.innerHTML = blobSvg(look, size, true);
   const svg = host.firstChild, body = svg.querySelector('.bl-body'), face = svg.querySelector('.bl-face'), extra = svg.querySelector('.bl-more');
   const eyes = svg.querySelector('.bl-look'), mouth = svg.querySelector('.bl-mouth'), hair = svg.querySelector('.bl-hair'), shadow = svg.querySelector('.bl-shadow'), deep = svg.querySelector('.bl-deep');
   // Something else on, or off: it drops into place, and what it wore before pops off.
   const onBody = svg.querySelector('.bl-on-body'), onFace = svg.querySelector('.bl-on-face');
-  let dressed = look.wear || 'none';
-  const found = () => { worn = WEAR[dressed] || null; wear = worn && worn.at !== 'face' ? onBody.firstElementChild : null; cups = wear ? [...wear.querySelectorAll('.left, .right')] : []; };
+  let dressed = wears(look.wear);
+  const found = () => { worn = [...onBody.children].map((el) => ({ el, at: WEAR[el.classList[1]].at, cups: [...el.querySelectorAll('.left, .right')] })); };
   found();
   const wish = () => { // the mouth it is going to; it smiles wider the closer you are
     if (saying !== null) return [2.8 + saying * 0.7, 2.2 - saying * 1.2, saying * 4.4]; // its own voice moves it
@@ -79,12 +80,12 @@ function liveBlob(host, first, size) {
   const paint = () => {
     const cx = 24 + x, cy = 24 + y;
     const round = q.points(cx, cy, BLOB_R), edge = smooth(round); body.setAttribute('d', edge); deep.setAttribute('d', edge);
-    if (worn && worn.at !== 'face') {
+    if (worn.length) {
       let l = 99, r = -99, t = 99, b = -99; for (const [px, py] of round) { l = Math.min(l, px); r = Math.max(r, px); t = Math.min(t, py); b = Math.max(b, py); }
       const gx = gaze[0] * 0.35, tilt = Math.max(-14, Math.min(14, (x + wind[0] * 0.4) * 2)); // it leans a little behind when it moves
-      if (worn.at === 'top') wear.style.transform = `translate(${(cx - 24 + gx).toFixed(2)}px, ${(t - 3.6).toFixed(2)}px) rotate(${(-tilt).toFixed(1)}deg)`;
-      else if (worn.at === 'foot') wear.style.transform = `translate(${(cx - 24 + gx * 0.6).toFixed(2)}px, ${(b - 44.6).toFixed(2)}px)`;
-      else { wear.style.transform = `translate(${(cx - 24 + gx * 0.5).toFixed(2)}px, ${((t - 3.6) * 0.7).toFixed(2)}px)`; cups[0].style.transform = `translate(${(l - 3.6 - cx + 24).toFixed(2)}px, 0)`; cups[1].style.transform = `translate(${(r - 44.4 - cx + 24).toFixed(2)}px, 0)`; }
+      for (const { el, at, cups } of worn) if (at === 'top') el.style.transform = `translate(${(cx - 24 + gx).toFixed(2)}px, ${(t - 3.6).toFixed(2)}px) rotate(${(-tilt).toFixed(1)}deg)`;
+      else if (at === 'foot') el.style.transform = `translate(${(cx - 24 + gx * 0.6).toFixed(2)}px, ${(b - 44.6).toFixed(2)}px)`;
+      else { el.style.transform = `translate(${(cx - 24 + gx * 0.5).toFixed(2)}px, ${((t - 3.6) * 0.7).toFixed(2)}px)`; cups[0].style.transform = `translate(${(l - 3.6 - cx + 24).toFixed(2)}px, 0)`; cups[1].style.transform = `translate(${(r - 44.4 - cx + 24).toFixed(2)}px, 0)`; }
     }
     face.style.transform = `translate(${(x * 1.15 + gaze[0]).toFixed(2)}px, ${(y * 1.15 + gaze[1]).toFixed(2)}px)`;
     mouth.setAttribute('d', mouthPath(lips)); if (look.tache) hair.style.transform = `translate(0, ${(-lips[2] * 0.22).toFixed(2)}px)`; // it goes up and down with its lip
@@ -129,9 +130,9 @@ function liveBlob(host, first, size) {
     warm(how) { if (Math.abs(how - warm) > 0.04) { warm = how; go(); } }, // how close you are, 0 to 1
     speak(level) { if (level === null ? saying !== null : true) { saying = level; go(); } }, // how loud its voice is right now, 0 to 1; null: it is done
     dress(what) {
-      if (what === dressed || (!WEAR[what] && !WEAR[dressed])) { dressed = what; return; }
-      dressed = what; onBody.innerHTML = onFace.innerHTML = '';
-      if (WEAR[what]) { const box = WEAR[what].at === 'face' ? onFace : onBody; box.innerHTML = wearSvg(what); if (!still.matches) box.animate([{ opacity: 0, translate: '0 -9px' }, { opacity: 1, translate: '0 1.6px', offset: 0.62 }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' }); }
+      const now = wears(what), fresh = now.filter((w) => !dressed.includes(w)); if (!fresh.length && now.length === dressed.length) return; dressed = now;
+      onFace.innerHTML = now.filter((w) => WEAR[w].at === 'face').map(wearSvg).join(''); onBody.innerHTML = ON.filter((w) => now.includes(w)).map(wearSvg).join('');
+      if (!still.matches) for (const w of fresh) { const el = (WEAR[w].at === 'face' ? onFace : onBody).querySelector('.' + w); el.animate([{ opacity: 0, translate: '0 -9px' }, { opacity: 1, translate: '0 1.6px', offset: 0.62 }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' }); }
       found(); q.poke(-Math.PI / 2, -0.12); api.blink(); go();
     },
     talk() { api.mouth(brief === 'oh' ? 'hmm' : 'oh', 130); }, // a word comes out

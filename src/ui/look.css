@@ -5,18 +5,29 @@
 @font-face { font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('fonts/inter-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 :root {
   --ground: #ffffff; --ink: #1d1d1f; --sub: rgba(0, 0, 0, 0.6); --rest: rgba(0, 0, 0, 0.74); --card: rgba(0, 0, 0, 0.05); --fill: rgba(0, 0, 0, 0.075); --fill-hi: rgba(0, 0, 0, 0.12);
-  --rule: rgba(0, 0, 0, 0.08); --track: rgba(0, 0, 0, 0.18); --on: #ffffff; --bad: #b3261e; --thumb: #ffffff; --thumb-shade: 0 1px 4px rgba(0, 0, 0, 0.13); --edge: rgba(0, 0, 0, 0.1); --shade: rgba(0, 0, 0, 0.2);
+  --rule: rgba(0, 0, 0, 0.08); --track: rgba(0, 0, 0, 0.18); --on: #ffffff; --bad: #b3261e; --thumb: #ffffff; --thumb-shade: 0 1px 4px rgba(0, 0, 0, 0.13); --edge: rgba(0, 0, 0, 0.1); --shade: rgba(0, 0, 0, 0.26); --much: 12%; --pillow: #ffffff;
   --strong: var(--ink); --strong-on: var(--on);
+  /* The one list of sizes, Ridge's own. A window is as round as Ctrl+T (46). What lies against its edge keeps the same distance all
+     the way round (46 - 10). Cards 24, rows and bubbles 18. A button has the cards' own curve, never a half circle: 18, 16, 14 or 12 for one that is 40, 36, 32
+     or 28 high. Things lie 10 from a window's edge, words 16 further. */
+  --r-window: 46px; --r-inside: 36px; --r-card: 24px; --r-row: 18px; --r-small: 12px; --b-40: 18px; --b-36: 16px; --b-32: 14px; --b-28: 12px; --in: 10px; --pad: 16px; --text: 26px;
   --curve: superellipse(1.71); --out: cubic-bezier(0.22, 1, 0.36, 1); --spring: cubic-bezier(0.34, 1.5, 0.64, 1); color-scheme: light;
 }
 :root[data-scheme="dark"] {
-  --ground: #000000; --ink: #ffffff; --sub: rgba(255, 255, 255, 0.6); --rest: rgba(255, 255, 255, 0.8); --card: rgba(255, 255, 255, 0.075); --fill: rgba(255, 255, 255, 0.12); --fill-hi: rgba(255, 255, 255, 0.19);
-  --rule: rgba(255, 255, 255, 0.08); --track: rgba(255, 255, 255, 0.22); --on: #000000; --bad: #ff8a80; --thumb: rgba(255, 255, 255, 0.24); --thumb-shade: none; --edge: rgba(255, 255, 255, 0.16); --shade: rgba(0, 0, 0, 0.42); color-scheme: dark;
+  --ground: #18181a; --ink: #ffffff; --sub: rgba(255, 255, 255, 0.6); --rest: rgba(255, 255, 255, 0.8); --card: rgba(255, 255, 255, 0.075); --fill: rgba(255, 255, 255, 0.12); --fill-hi: rgba(255, 255, 255, 0.19);
+  --rule: rgba(255, 255, 255, 0.08); --track: rgba(255, 255, 255, 0.22); --on: #111113; --bad: #ff8a80; --thumb: rgba(255, 255, 255, 0.24); --thumb-shade: none; --edge: rgba(255, 255, 255, 0.21); --shade: rgba(0, 0, 0, 0.44); --much: 19%; --pillow: rgba(255, 255, 255, 0.15); color-scheme: dark;
 }
+/* A colour for each kind of thing (kinds.js). --c the colour, --deep the same one dark enough for white letters, --on-c what stands on
+   it, --tint the card. */
+[data-tint] { --on-c: #ffffff; --tint: color-mix(in oklab, var(--c) var(--much), var(--ground)); }
+[data-tint="blue"] { --c: #2f7bff; --deep: #1f63e0; } [data-tint="red"] { --c: #fb4a42; --deep: #cb2b24; } [data-tint="green"] { --c: #22b25c; --deep: #107a3b; } [data-tint="yellow"] { --c: #ffc02b; --deep: #825900; --on-c: #3a2900; }
+[data-tint="purple"] { --c: #8460ff; --deep: #6a43ee; } [data-tint="pink"] { --c: #fb5596; --deep: #c42263; } [data-tint="orange"] { --c: #ff8433; --deep: #b04c08; } [data-tint="teal"] { --c: #17b1ac; --deep: #0a7571; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; background: transparent; overflow: hidden; }
 body { color: var(--ink); font: 500 13.5px/20px 'SF Pro Text', 'Inter', 'Segoe UI', system-ui, sans-serif; letter-spacing: -0.006em; -webkit-font-smoothing: antialiased; user-select: none; cursor: default; }
 button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
 svg:not(.blob) { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+/* icons.js: solid shapes, and thick round lines. */
+svg.i { fill: currentColor; stroke: none; } .i .l { fill: none; stroke: currentColor; stroke-width: 1.9; } .i .r { stroke: currentColor; }
 :focus-visible { outline: 2px solid var(--sub); outline-offset: 2px; }

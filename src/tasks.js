@@ -3,7 +3,7 @@
 // does it.
 const { bare, dates } = require('./french');
 const DAY = 864e5, WAIT = 4000; // ticked by mistake? this long you can take it back
-const FRESH = 10 * 60000; // a list this new is not read again
+const FRESH = 10 * 60000, USABLE = 3 * 3600000; // a list this new is not read again; one this new may still go along with a question
 const ALL = '(overdue | 7 days | (no date & #Inbox))'; // late, this week, and what you once threw in without a day
 const two = (n) => String(n).padStart(2, '0');
 const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -48,7 +48,7 @@ const FAIRE = /\b(?:taches?|rappel(?:le|s)?(?:-moi)?|todoist|ma liste|n'oublie p
 const taskish = (text) => FAIRE.test(bare(text)) || /\b(?:to-?\s?dos?|tasks?|remind(?:er|ers)?|todoist|due|agenda|list|don[’']?t (?:let me )?forget|tick(?:ed)? (?:it |that |the )?off|(?:have|got|need|left) to do|i (?:have|need) to|on (?:today|tomorrow)|homework|deadline|plan my|my (?:day|week)|add (?:it|that|this|a|an))\b/i.test(text);
 
 class Tasks {
-  constructor({ errand, tell = () => {}, now = () => new Date() }) { Object.assign(this, { errand, tell, now, list: [], loose: [], going: new Map(), rang: new Set(), at: 0, busy: null, error: '', on: true }); }
+  constructor({ errand, tell = () => {}, now = () => new Date(), store = null }) { this.ticked = (store && store.read('ticked.json')) || {}; Object.assign(this, { errand, tell, now, store, list: [], loose: [], going: new Map(), rang: new Set(), at: 0, busy: null, error: '', on: true }); }
   one(t) { const [due, timed] = read(t.dueDate); return { id: String(t.id), title: String(t.content || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').slice(0, 300), due, timed }; }
   put(all) { this.list = all.filter((t) => t.due).sort((a, b) => a.due - b.due); this.loose = all.filter((t) => !t.due).slice(0, 30); }
   get old() { return Date.now() - this.at > FRESH; }
@@ -58,6 +58,12 @@ class Tasks {
     this.busy = this.errand.do_('find-tasks', { filter: ALL, limit: 100 }).then((r) => { const seen = new Set(); this.put((Array.isArray(r.tasks) ? r.tasks : []).filter((t) => t && t.id && !seen.has(t.id) && seen.add(t.id)).map((t) => this.one(t))); this.at = Date.now(); this.on = true; this.error = ''; }, (e) => { this.error = e.message; if (e.off) this.on = false; })
       .then(() => { this.busy = null; this.tell(); });
     this.tell(); return this.busy;
+  }
+  // For a question. Reading takes two to four seconds. Is there a list from this morning, then the new one only gets a moment to come,
+  // and otherwise the one from this morning goes along, with its time beside it (story). The new one comes in all the same.
+  ready(moment = 900, most = 15000) {
+    if (!this.old) return Promise.resolve(); let clock = 0;
+    return Promise.race([this.load(), new Promise((done) => { clock = setTimeout(done, Date.now() - this.at < USABLE ? moment : most); })]).finally(() => clearTimeout(clock));
   }
   async add(jobs) {
     const list = [].concat(jobs), r = await this.errand.do_('add-tasks', { tasks: list.map(({ title, due, timed, every }) => ({ content: title, ...(every ? { dueString: every } : due ? { dueString: ymd(due) + (timed ? ` ${two(due.getHours())}:${two(due.getMinutes())}` : '') } : null) })) }), made = Array.isArray(r.tasks) ? r.tasks : [];
@@ -70,10 +76,11 @@ class Tasks {
     if (!this.find(id)) return;
     this.going.set(id, setTimeout(() => this.send(id), WAIT)); this.tell();
   }
+  get did() { return this.ticked.day === ymd(this.now()) ? this.ticked.n || 0 : 0; } // how many you ticked off today, here
   find(id) { return [...this.list, ...this.loose].find((t) => t.id === id); }
   async send(...ids) {
     ids = ids.filter((id) => { clearTimeout(this.going.get(id)); return this.find(id); }); if (!ids.length) return; const names = ids.map((id) => `“${this.find(id).title}”`).join(' and ');
-    try { const r = await this.errand.do_('complete-tasks', { ids }), not = (Array.isArray(r.failures) ? r.failures : []).map((f) => String((f && (f.item || f.id)) || f)); this.list = this.list.filter((x) => !ids.includes(x.id) || not.includes(x.id)); this.loose = this.loose.filter((x) => !ids.includes(x.id) || not.includes(x.id)); this.error = not.length ? `${names}: not ticked off in Todoist. Try again.` : ''; }
+    try { const r = await this.errand.do_('complete-tasks', { ids }), not = (Array.isArray(r.failures) ? r.failures : []).map((f) => String((f && (f.item || f.id)) || f)); this.list = this.list.filter((x) => !ids.includes(x.id) || not.includes(x.id)); this.loose = this.loose.filter((x) => !ids.includes(x.id) || not.includes(x.id)); this.error = not.length ? `${names}: not ticked off in Todoist. Try again.` : ''; this.ticked = { day: ymd(this.now()), n: this.did + ids.length - not.length }; if (this.store) this.store.write('ticked.json', this.ticked); }
     catch (e) { this.error = `${names}: not ticked off. ${e.message}`; }
     for (const id of ids) this.going.delete(id); this.tell();
   }
@@ -94,8 +101,8 @@ class Tasks {
   }
   // For Claude: numbered, so that it can say which one. It holds the same numbers until the next question.
   story() {
-    this.told = [...this.list, ...this.loose].slice(0, 40);
-    return this.told.length ? this.told.map((t, i) => `${i + 1}. ${t.title}${t.due ? ` (${t.due.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}${t.timed ? ` ${two(t.due.getHours())}:${two(t.due.getMinutes())}` : ''})` : ' (no date)'}`).join('\n') : 'Nothing is on it.';
+    this.told = [...this.list, ...this.loose].slice(0, 40); const at = new Date(this.at);
+    return (this.old ? `(as it was at ${two(at.getHours())}:${two(at.getMinutes())}; it is being read again)\n` : '') + (this.told.length ? this.told.map((t, i) => `${i + 1}. ${t.title}${t.due ? ` (${t.due.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}${t.timed ? ` ${two(t.due.getHours())}:${two(t.due.getMinutes())}` : ''})` : ' (no date)'}`).join('\n') : 'Nothing is on it.');
   }
   async work(jobs) {
     for (const j of jobs) if (j.done) { const t = this.told && this.told[j.done - 1]; if (t && !this.going.has(t.id)) this.tick(t.id); }

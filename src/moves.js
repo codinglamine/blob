@@ -102,4 +102,11 @@ function beside(point, from, r, area, not = null) { // not: a box it shouldn't s
   return inside((fits.length ? fits : all).sort((a, b) => cost(a) - cost(b))[0], r, area);
 }
 
-module.exports = { flop, amble, stroll, beside };
+// The same for a thing with a size, such as what it has just put a ring round.
+function around(box, from, r, area) {
+  const d = r + 14, mx = box.x + box.width / 2, my = box.y + box.height / 2, all = [{ x: box.x + box.width + d, y: my, c: 0 }, { x: box.x - d, y: my, c: 60 }, { x: mx, y: box.y + box.height + d + 6, c: 90 }, { x: mx, y: box.y - d - 34, c: 140 }]; // a label stands above it
+  const fits = all.filter((p) => { const q = inside(p, r, area); return Math.hypot(q.x - p.x, q.y - p.y) < 3; }), { x, y } = (fits.length ? fits : all).sort((a, b) => a.c - b.c + (Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y)) * 0.05)[0];
+  return inside({ x, y }, r, area);
+}
+
+module.exports = { flop, amble, stroll, beside, around };

@@ -12,7 +12,7 @@ function offer() {
 }
 // Where the bubbles are, for the app: only there does this window catch the mouse.
 function spots() {
-  const list = [...document.querySelectorAll('p:not(.wait)'), ...(copy.classList.contains('off') ? [] : [copy])].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  const list = [...document.querySelectorAll('p:not(.wait), .chips button'), ...(copy.classList.contains('off') ? [] : [copy])].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
   const is = JSON.stringify(list); if (is !== spotsWas) { spotsWas = is; app.send('spots', list); }
 }
 document.addEventListener('pointerover', (e) => { const p = e.target.closest && e.target.closest('p.blob:not(.wait)'); if (e.buttons || e.target === copy) return; on = p || null; offer(); });
@@ -24,6 +24,7 @@ app.on('show', ({ lines, dark, right, down }) => {
   document.body.className = (right ? 'right ' : '') + (down ? 'down' : '');
   for (const [id, p] of have) if (!lines.some((l) => l.id === id)) { p.remove(); have.delete(id); }
   lines.forEach((l, i) => {
+    if (l.who === 'chips') { let c = have.get(l.id); if (!c) { c = document.createElement('div'); c.className = 'chips'; c.append(...l.list.map((t, k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.style.animationDelay = `${80 + k * 45}ms`; b.onclick = () => app.send('chip', k); return b; })); have.set(l.id, c); } if (document.body.children[i] !== c) document.body.insertBefore(c, document.body.children[i] || null); return; } // things to press
     let p = have.get(l.id); if (!p) { p = document.createElement('p'); have.set(l.id, p); }
     if (document.body.children[i] !== p) document.body.insertBefore(p, document.body.children[i] || null);
     if (p.textContent !== l.text) p.textContent = l.text;

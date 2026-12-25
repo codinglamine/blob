@@ -10,5 +10,10 @@
 @font-face { font-family: 'SF Pro Display'; font-weight: 450 599; src: local('SF Pro Display Medium'), local('SFProDisplay-Medium'); }
 @font-face { font-family: 'SF Pro Display'; font-weight: 600 690; src: local('SF Pro Display Semibold'), local('SFProDisplay-Semibold'); }
 @font-face { font-family: 'SF Pro Display'; font-weight: 691 1000; src: local('SF Pro Display Bold'), local('SFProDisplay-Bold'); }
-:root { --title: 'SF Pro Display', 'Inter', 'Segoe UI Variable Display', 'Segoe UI', sans-serif; }
+/* The round cut, for figures: how many, how long, what time. */
+@font-face { font-family: 'SF Pro Rounded'; font-weight: 1 449; src: local('SF Pro Rounded Regular'), local('SFProRounded-Regular'); }
+@font-face { font-family: 'SF Pro Rounded'; font-weight: 450 599; src: local('SF Pro Rounded Medium'), local('SFProRounded-Medium'); }
+@font-face { font-family: 'SF Pro Rounded'; font-weight: 600 690; src: local('SF Pro Rounded Semibold'), local('SFProRounded-Semibold'); }
+@font-face { font-family: 'SF Pro Rounded'; font-weight: 691 1000; src: local('SF Pro Rounded Bold'), local('SFProRounded-Bold'); }
+:root { --round: 'SF Pro Rounded', 'SF Pro Text', 'Inter', system-ui, sans-serif; --title: 'SF Pro Display', 'Inter', 'Segoe UI Variable Display', 'Segoe UI', sans-serif; }
 :where(body, button, input, select, textarea) { letter-spacing: -0.006em; }

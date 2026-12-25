@@ -21,8 +21,8 @@ function landing(p, r, area, vx = 0, vy = 0) {
   return inside(to, r, area);
 }
 
-// The panel: above the blob or below it, wherever there is more room, on the same side of the screen. In the middle of a
-// low screen there is no room either way: then it stands beside it. `max` is how tall it may get.
+// The panel: above the blob or below it, wherever there is more room, with its middle at the blob's; near an edge it slides back
+// onto the screen. In the middle of a low screen there is no room either way: then it stands beside it. `max` is how tall it may get.
 function panel(p, r, size, area) {
   const right = p.x > area.x + area.width / 2;
   const up = p.y - r - GAP - area.y - EDGE, down = area.y + area.height - EDGE - p.y - r - GAP;
@@ -32,7 +32,7 @@ function panel(p, r, size, area) {
     return { x: Math.round(x), y: Math.round(between(area.y + EDGE, p.y + r + 24 - max, area.y + area.height - EDGE - max)), width: size.width, max, grow: 'up' };
   }
   const grow = up >= down ? 'up' : 'down', max = Math.round(Math.min(size.height, Math.max(up, down)));
-  const x = between(area.x + EDGE, right ? p.x + r - size.width : p.x - r, area.x + area.width - EDGE - size.width);
+  const x = between(area.x + EDGE, p.x - size.width / 2, area.x + area.width - EDGE - size.width);
   return { x: Math.round(x), y: Math.round(grow === 'up' ? p.y - r - GAP - max : p.y + r + GAP), width: size.width, max, grow };
 }
 

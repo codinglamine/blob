@@ -4,3 +4,5 @@ const { BrowserWindow, dialog } = require('electron'), w = BrowserWindow.prototy
 w.showInactive = w.show = function show() { this.setOpacity(0); this.setIgnoreMouseEvents(true); quietly.call(this); };
 w.focus = w.moveTop = () => {};
 dialog.showErrorBox = (a, b) => { console.log('ERROR', a, b); process.exit(1); };
+// You may be away from the computer while the tests run. Blob shouldn't fall asleep in them because of that.
+require('electron').app.whenReady().then(() => { require('electron').powerMonitor.getSystemIdleTime = () => 0; });

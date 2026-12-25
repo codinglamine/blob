@@ -41,7 +41,7 @@ test('it knows a place when it hears one, and leaves questions alone', () => {
   for (const t of ['Go over this exercise with me', 'go to the next question', 'Come up with three ideas', 'go on', 'go right now', 'Move x to the left side of the equation', 'stay', 'What is at the top left of the periodic table?', 'get me the answer', 'run me through it']) assert.equal(go(t), null, t);
 });
 test('the marks for a place and for a new chat are never shown', () => {
-  assert.equal(clean('It is up there.\n{{go 71.5 4.2}}'), 'It is up there.\n'); assert.deepEqual(goOf('x {{go 71.5 4.2}}'), [71.5, 4.2]); assert.equal(goOf('{{go 171 4}}'), null);
+  assert.equal(clean('It is up there.\n{{go 71.5 4.2}}'), 'It is up there.\n'); assert.deepEqual(goOf('x {{go 71.5 4.2}}'), [71.5, 4.2]); assert.deepEqual(goOf('{{go 1171 40}}'), [1171, 40]); assert.equal(goOf('{{go there}}'), null);
   for (const t of ['{', '{{', '{{ne', '{{new', '{{new}}', '{{go 7', '{{new}}\n']) assert.equal(clean(t).trim(), '', t); assert.equal(clean('{{new}}\nParis.'), 'Paris.');
   assert.equal(clean('a set {1, 2'), 'a set {1, 2');
 });

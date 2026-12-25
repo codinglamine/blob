@@ -1,19 +1,19 @@
 // The menu. The app sends the rows; a click sends back which one it was.
 const box = document.getElementById('menu');
-const ICONS = {
-  talk: '<rect x="9" y="3" width="6" height="11.500" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
-  screen: '<rect x="3" y="4.500" width="18" height="12.500" rx="3"/><path d="M9 20.500h6"/>',
-  part: '<path d="M4 8.500V6.500A2.500 2.500 0 0 1 6.500 4h2M15.500 4h2A2.500 2.500 0 0 1 20 6.500v2M20 15.500v2a2.500 2.500 0 0 1-2.500 2.500h-2M8.500 20h-2A2.500 2.500 0 0 1 4 17.500v-2"/>',
-  copied: '<rect x="5" y="5" width="14" height="16" rx="3"/><path d="M9 5V4.500A1.500 1.500 0 0 1 10.500 3h3A1.500 1.500 0 0 1 15 4.500V5M9 11h6M9 15h4"/>',
-  todo: '<rect x="4" y="4" width="16" height="16" rx="4.500"/><path d="m8.500 12.300 2.500 2.500 4.800-5.300"/>',
-  board: '<rect x="3" y="4" width="18" height="13" rx="2.500"/><path d="M7 13c2-5 3.500-5 5-2s3 1.500 5-2M9 21l1.500-4M15 21l-1.500-4"/>',
-  spot: '<path d="M4 5.500h5v4.500h5v4.500h5V19"/><path d="M16 16.500l3 3 2.500-3"/>',
-  new: '<path d="M12 5v14M5 12h14"/>',
-  news: '<path d="M5 6.500h8M5 12h14M5 17.500h14"/><circle cx="18" cy="6.500" r="1.600"/>',
-  settings: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/>',
-  hide: '<path d="M3.500 12S6.500 6 12 6s8.500 6 8.500 6-3 6-8.500 6-8.500-6-8.500-6Z"/><path d="M4.500 19.500l15-15"/>',
-  quit: '<path d="M12 4v7"/><path d="M7.300 7.200a7 7 0 1 0 9.400 0"/>',
-};
+// The agents that are working: a line for each, with what it is at and a ring that fills. While you look, one that ends stays, with a tick.
+const MOST = 3; let seen = [];
+function fill(b, list, fresh) {
+  const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, busy = (h) => h.state === 'works' || h.state === 'waits';
+  if (fresh) seen = list.length > MOST ? [...list.slice(0, MOST - 1), { more: list.length - MOST + 1 }] : list; else seen = seen.map((h) => (h.more ? h : list.find((x) => x.id === h.id) || { ...h, state: 'done', now: 'Done' }));
+  const n = seen.reduce((t, h) => t + (h.more || (busy(h) ? 1 : 0)), 0), top = mk('span', 'one'); top.append(mk('b', '', !n ? 'All done' : n === 1 ? '1 agent working' : `${n} agents working`), iconOf('next'));
+  b.replaceChildren(top, ...seen.map((h) => {
+    const r = mk('span', 'who'); if (h.more) { r.classList.add('rest'); r.append(mk('span', 'say', `and ${h.more} more`)); return r; }
+    const k = kindOf(h.name), t = mk('i', 'tile'), say = mk('span', 'say'), done = h.state === 'done', part = done ? 1 : h.of ? Math.max(0.08, (h.at - 0.5) / h.of) : h.state === 'waits' ? 0 : 0.08, ring = mk('span', done ? 'far full' : 'far'); r.dataset.tint = k.tint; t.append(iconOf(k.icon));
+    say.append(mk('b', '', h.name), mk('small', '', done ? 'Done' : h.state === 'stuck' ? 'Didn’t work' : h.now || 'Starting')); ring.style.setProperty('--part', Math.min(1, part)); ring.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><circle class="in_" cx="12" cy="12" r="9.500" pathLength="1"/></svg>'; if (done) ring.append(iconOf('check')); r.append(t, say, ring); return r;
+  }));
+  b.setAttribute('aria-label', top.textContent + '. ' + seen.filter((h) => !h.more).map((h) => `${h.name}: ${h.now || 'starting'}`).join('. '));
+}
+app.on('mates', (it) => { const b = box.querySelector('.mates'); if (b && it) fill(b, it.mates, false); });
 const rows = () => [...box.querySelectorAll('.it')];
 const light = (el) => rows().forEach((r) => r.classList.toggle('on', r === el));
 app.on('show', ({ items, dark, ox, oy }) => {
@@ -21,12 +21,13 @@ app.on('show', ({ items, dark, ox, oy }) => {
   document.documentElement.style.setProperty('--ox', ox); document.documentElement.style.setProperty('--oy', oy);
   box.replaceChildren(...items.map((it) => {
     if (!it) return document.createElement('hr');
-    const b = document.createElement('button'), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), t = document.createElement('b'), k = document.createElement('kbd');
-    b.className = 'it'; b.type = 'button'; b.setAttribute('role', 'menuitem'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = ICONS[it.id] || ''; t.textContent = it.text; k.textContent = it.key || '';
+    if (it.mates) { const b = document.createElement('button'); b.className = 'it mates'; b.type = 'button'; b.setAttribute('role', 'menuitem'); fill(b, it.mates, true); b.onpointermove = () => light(b); b.onclick = () => app.send('pick', 'crew'); return b; }
+    const b = document.createElement('button'), s = iconOf(it.id), t = document.createElement('b'), k = document.createElement('kbd');
+    b.className = 'it'; b.type = 'button'; b.setAttribute('role', 'menuitem'); t.textContent = it.text; k.textContent = it.key || '';
     b.append(s, t, k); b.onpointermove = () => light(b); b.onclick = () => app.send('pick', it.id);
     return b;
   }));
-  box.className = 'in';
+  box.className = items[0] && items[0].mates ? 'in' : 'in up';
 });
 app.on('leave', () => { box.className = 'out'; });
 box.addEventListener('pointerleave', () => light(null));

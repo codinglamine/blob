@@ -14,17 +14,28 @@ const GONE = both(/^\W*(?:(?:yes|yeah|yep|okay|ok|sure)\W+)*(?:(?:you\s+)?can\s+
   /^\W*(?:(?:oui|ouais|ok|d'accord|vas-y|allez)\W+)*(?:(?:supprime|efface|enleve|retire)(?:-(?:le|la|les))?(?:\s+(?:ca|tout|tous|toutes|les deux))?|tu peux (?:le|la|les|tout) (?:supprimer|effacer|enlever))(?:\W+(?:tout|tous|s'il te plait|stp|maintenant|merci|blob))*\W*$/);
 const DOIT = both(/^\W*(?:(?:yes|yeah|yep|okay|ok|sure|please)\W+)*(?:do it|do that|go ahead|go for it)(?:\W+(?:please|now|thanks|thank you|blob))*\W*$/i, /^\W*(?:(?:oui|ouais|ok|d'accord|allez)\W+)*(?:fais-le|fais ca|vas-y)(?:\W+(?:s'il te plait|stp|maintenant|merci|blob))*\W*$/);
 const SAID = { send: SEND, delete: GONE, do: DOIT };
+const settles = (t) => [YES, NO, SEND, GONE, DOIT].some((r) => r.test(t)); // the whole answer to a question of its own: nothing more has to come
 // Is this you, going on with what you were saying? Not a cough, and not only "okay" or "um".
 const goesOn = (t) => (String(t || '').replace(/(?<!\p{L})(?:merci(?: beaucoup)?|d['’]accord|oui|ouais|non|euh+|ben|bah|bon|alors|voilà|donc|ah)(?!\p{L})/giu, ' ').replace(/\bthank(?:s| you)(?: (?:very|so) much| for watching)?\b/gi, ' ').replace(/\b(?:okay|ok|u+m+|u+h+|hm+|oh|ah|yeah|yes|right|so|well|like|the|a)\b/gi, ' ').match(/[\p{L}\p{N}’']+/gu) || []).length >= 2;
 // After an answer it listens for something more. What it hears then may be a scrap of a talk with somebody else: "is", "I do",
 // "yeah". That is no question. After a question of its own every word can be the answer. asked: it had asked you something.
 const SCRAP = new Set('a an the this that these those it its is are was be am i me my you your he she we they them his her our do does did done have has had to of in on at for with and or but so if as not oh ah um uh hmm hm mm yeah yes yep ok okay right well just like really here there got get go'.split(' ').concat('le la les un une des du de et ou mais donc que qui je tu il elle on nous vous ils ce cest ca jai jy oui ouais non euh ben bah bon alors voila daccord merci hein si pour avec dans mon ma mes ton ta en y'.split(' ')));
-const scrap = (t, asked) => { const w = bare(t).replace(/'/g, '').match(/[\p{L}\p{N}]+/gu) || []; return !w.length || (!asked && w.length < 4 && w.every((x) => SCRAP.has(x))); };
-// How long it waits when you fall silent. After "and" or "because" you are still thinking, and only a whole question is surely
-// done: the speech model puts a full stop after everything, so that says nothing. A click on the blob sends it at once.
+// And one word out of nowhere is mostly a noise, or the end of its own voice, that the speech model made a word of: "One." Only a
+// word that asks for something counts then.
+const ALONE = new Set('why how what when where who which more again continue explain example really louder slower faster next back repeat help yes no pourquoi comment quoi quand ou qui lequel laquelle encore continue explique exemple vraiment suivant suivante retour repete aide oui non plus moins'.split(' '));
+const scrap = (t, asked) => { const w = bare(t).replace(/'/g, '').match(/[\p{L}\p{N}]+/gu) || []; return !w.length || (!asked && ((w.length === 1 && !ALONE.has(w[0])) || (w.length < 4 && w.every((x) => SCRAP.has(x))))); };
+// How long it waits when you fall silent. After "and" or "because" you are still thinking. A whole question is surely done, and a
+// whole request nearly always ("Check my email."). Anything else may go on: the speech model puts a full stop after everything, so
+// that says nothing. Was it wrong, and do you go on, then it takes your question back (heard, in main.js). A click sends it at once.
 const HANGING = /(?:,|\b(?:and|but|or|so|because|cause|the|a|an|to|of|for|with|in|on|at|is|are|was|if|when|that|which|who|my|your|like|u+m+|u+h+|er+m*|hm+|then|what[’']?s|how|why|about|from|than|as|i|it[’']?s|can you|could you|let me))\W*$/i;
 const DANGLING = /(?:,|\b(?:et|mais|ou|donc|parce que|parce qu'|car|le|la|les|un|une|des|de|du|d'|l'|a|au|aux|pour|avec|dans|sur|en|est|sont|si|quand|que|qu'|qui|mon|ma|mes|ton|ta|tes|son|sa|ses|ce|cette|ces|euh+|genre|puis|alors|comment|pourquoi|c'est|c'est quoi|je|tu|il|elle|j'ai|tu peux|est-ce que|quel|quelle|entre|entre))\W*$/;
-const patience = (t) => (HANGING.test(t) || (langOf(t) === 'fr' && DANGLING.test(bare(t))) ? 4000 : /\w\W+\w+\W+\w.*\?\W*$/.test(t) ? 1200 : 2200);
+// "Show me" and "explain to me" are requests of which the half is still to come.
+const HALF = both(/\b(?:show|tell|give|send|find|get|read|bring|explain(?: to)?) (?:me|us)\W*$/i, /\b(?:montre|dis|donne|envoie|trouve|explique|lis)[- ](?:moi|nous)\W*$/);
+const REQUEST = both(/^\W*(?:(?:hey|ok|okay|and|so|now|please|blob|then|(?:can|could|would|will) you|i want you to|let[’']?s)\W+)*(?:open|close|show|check|read|find|tell|give|make|add|remind|set|start|play|turn|go|look|search|explain|draw|write|send|put|move|delete|remove|cancel|translate|help|compare|summari[sz]e|switch|create|pause|skip|get|take|bring|plan|tidy)\b(?:[^\p{L}\p{N}]+[\p{L}\p{N}’']+){2,}\W*$|^\W*(?:open|close|play|check|explain|translate|draw)\s+[\p{L}\p{N}’']{3,}\W*$/iu,
+  /^\W*(?:(?:he|ok|et|alors|maintenant|blob|s'il te plait|tu peux|peux-tu|tu pourrais)\W+)*(?:ouvre|ferme|montre|regarde|verifie|lis|trouve|dis|donne|fais|ajoute|rappelle|mets|lance|joue|va|cherche|explique|dessine|ecris|envoie|deplace|supprime|traduis|aide|compare|resume|cree|range|planifie)(?:-(?:moi|le|la|les))?\b(?:[^\p{L}\p{N}]+[\p{L}\p{N}’']+){2,}\W*$/u);
+const patience = (t) => (HANGING.test(t) || HALF.test(t) || (langOf(t) === 'fr' && DANGLING.test(bare(t))) ? 4000 : /\w\W+\w+\W+\w.*\?\W*$/.test(t) ? 900 : REQUEST.test(t) ? 1400 : 2000);
 // "Stop", with a scrap of its own voice stuck to it: "Let stop." own: what it was saying, for that may end in "stop" too.
 const halts = (t, own = '') => { const w = bare(t).match(/[\p{L}\p{N}']+/gu) || [], last = w[w.length - 1]; return w.length > 0 && w.length < 4 && /^(?:stop|arrete)$/.test(last) && !(bare(own).match(/[\p{L}\p{N}']+/gu) || []).includes(last); };
-module.exports = { halts, NOTHING_MORE, YES, NO, SEND, SAID, goesOn, scrap, patience };
+// "Could you read me uh my um whole um brief": the sounds you make while you think go, before anything is done with it.
+const smooth = (t) => { const s = String(t || '').replace(/(^|[\s,]+)(?:u+h+m*|u+m+|e+r+m+|h+m+|m+h+m+|euh+|heu+)(?![\p{L}'’-])[,.…]*/giu, (m, a) => (a && /,/.test(a) ? ',' : '')).replace(/\s+/g, ' ').replace(/^[\s,.]+/, '').trim(); return /[\p{L}\p{N}]/u.test(s) ? (/^\p{Lu}/u.test(String(t).trim()) ? s[0].toUpperCase() + s.slice(1) : s) : ''; };
+module.exports = { halts, smooth, NOTHING_MORE, YES, NO, SEND, SAID, goesOn, scrap, patience, settles };

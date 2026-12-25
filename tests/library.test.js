@@ -24,3 +24,11 @@ test('only pictures, and only from there', async () => {
   assert.match(await l.data('https://upload.wikimedia.org/a.png'), /^data:image\/png;base64,/); await assert.rejects(l.data('https://upload.wikimedia.org/bad')); await assert.rejects(l.data('https://evil.com/a.png')); await assert.rejects(l.data('https://wikimedia.org.evil.com/a.png')); assert.equal(asked.length, 2);
 });
 test('a video that isn’t there', async () => { const [get] = pretend(() => null); assert.equal(await new Library(get).video('https://youtu.be/abcdefghijk'), null); assert.equal(await new Library(get).video('https://vimeo.com/1'), null); });
+test('too busy isn’t the same as nothing: it asks again, and then takes what the article has', async () => {
+  let n = 0; const busy = { error: { code: 'cirrussearch-too-busy-error' } }, l = new Library(async (u) => ({ ok: true, headers: new Map(), json: async () => (u.includes('commons') ? (n++, busy) : u.includes('generator=images') ? { query: { pages: [file('Wiggers diagram.svg'), file('Diagram of the heart.svg'), file('Commons-logo.svg')] } } : { query: { pages: [{ title: 'Heart' }] } }) })); l.pause = 1;
+  assert.deepEqual((await l.pictures('heart diagram')).map((c) => c.name), ['Diagram of the heart.svg', 'Wiggers diagram.svg']); assert.equal(n, 3);
+});
+test('every word counts, and words in another language go last', async () => {
+  const [get] = pretend((u) => (u.includes('en.wikipedia') ? { query: { pages: [{ title: 'x', missing: true }] } } : { query: { pages: [file('Complete neuron cell diagram en.svg', 1), file('Animal cell diagram Tamil.svg', 2), file('AnimalCell structure.svg', 3)] } }));
+  assert.equal((await new Library(get).pictures('animal cell diagram'))[0].name, 'AnimalCell structure.svg');
+});

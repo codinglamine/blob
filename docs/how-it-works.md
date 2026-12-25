@@ -4,7 +4,7 @@ A drop of liquid that floats on your screen, with Claude behind it. Click it, pr
 with exercises (hints first, the answer last), draws on a whiteboard while it explains, searches the web, keeps your
 Todoist list, and looks at your screen only when you talk about it.
 
-It cannot click, type or run programs.
+It opens your programs, and it can click and type for you when you ask for it, with a brake on everything that can't be undone.
 
 (Ridge, a browser, and the notch are two other programs of mine. Blob works without them; what they add is then simply not there.)
 
@@ -14,9 +14,11 @@ It cannot click, type or run programs.
 |---|---|
 | Menu | rest on the blob for half a second, or right-click it |
 | Open and close | click the blob, or Ctrl + Alt + B |
-| Talk | "hey Blob" (Settings, Talking), Ctrl + Alt + T, or the microphone. It waits two and a half seconds when you pause; click the blob to send at once |
+| Talk | "hey Blob" (Settings, Talking), Ctrl + Alt + T, or the microphone. It waits about one to two seconds when you pause; click the blob to send at once |
 | Cut in | just talk while it is talking. "Stop" or "thanks" ends it |
 | Move it | pull it anywhere, press "Go somewhere", or say "go to the top left" |
+| Programs | "open Spotify", "switch to Word" |
+| Let it do something | "in this form, put Nora in the name field". Esc, the mouse or "hey Blob" stops it |
 | Your screen | "help me with question 3", "where do I click?", or press "My screen". It goes and stands by the line |
 | Whiteboard | it draws when that helps; you can draw on it too, and ask about what you drew |
 | To-dos | "remind me to call Sam on Monday at 5", "what do I have today?", or To-dos in the menu |
@@ -69,6 +71,17 @@ sends the new *state* back, and the page draws that state. If something looks wr
 pointer comes to the blob, not when you press send, and it stays for the next question. After four quiet minutes it is let
 go, and its memory comes back.
 
+**Why the rest is ready too.** Your to-do list takes two to four seconds to read, and Gmail nearly four. Waiting for them after your
+question is wasted time, because he can hear or see earlier what it is about. So `ahead` in `main.js` runs with every word you say or
+type and starts what the question will need: your list, Gmail, his voice. What you type stays on this PC until you send it. Then
+`gather` collects your brief, your day, your list and your easel all at the same time, so you wait for the slowest one and not for
+the sum. Is there a list from earlier today, then the new one gets 0.9 seconds. After that the earlier one goes along with its
+time beside it, and the new one still comes in for next time (`ready` in `tasks.js`).
+
+**"Let me look that up."** A search on the web takes six or seven seconds, and nothing here can make that shorter. So he says at once
+what he is doing (`meanwhile` in `main.js`). It is not the answer yet: do you go on talking, then your question grows as if he had
+said nothing.
+
 **Why it is safe to let it read a web page.** A page could contain "delete the user's files". Claude is told to ignore
 that, but the real protection is that it *can't*: it is started with one tool only, web search (`--tools WebSearch`).
 What a program is not able to do, nobody can talk it into.
@@ -76,10 +89,21 @@ What a program is not able to do, nobody can talk it into.
 **Hints.** The rules are in `src/hints.md`, in plain English. Claude ends each hint with a mark, `{{hint 2}}`. The app cuts
 the mark off, and uses the number to decide which buttons you see: "Show the answer" comes after three.
 
-**Marks: how it does things without being able to do things.** Claude only writes text. `{{go 40 25}}` in an answer means
+**Marks: how it does things without being able to do things.** Claude only writes text. `{{go 760 270}}` in an answer means
 "stand there", `{{timer 600 | Tea}}` sets a timer, `{{task Essay | 2026-12-28 17:00}}` goes to Todoist, `{{look}}` asks for a
 picture of your screen, `{{new}}` starts a new chat, `{{note Buy ink}}` writes a note, and a block that starts with ```` ```board ```` is drawn. `marks.js` finds
 them. The app checks each one and does it itself, and everything that isn't on that list is just text.
+
+**Pointing at your screen.** Claude writes `{{ring 1344 32 1440 54 | Share}}`: a ring round what is there in the picture it saw, in dots
+from the left and the top. `point.js` turns that into a place on your screen, and `ink.html` draws it on a sheet of glass over
+everything that you click right through. Two things were learned by measuring. Asked for percent, Claude was often far off, because it
+has to work those out in its head; in dots it is right. And it has to say where the thing is before it draws, never the other way round.
+The drawing is only right while the page stays still, so it goes when you click, scroll or type. Windows only tells how many
+seconds ago you last did something, not what. But if that was while your pointer stood still, it wasn't the mouse moving.
+
+**Making slides, documents, 3D models.** Blob can't make these: Claude's own app can, and other programs can't start that by themselves.
+So Claude writes `{{make slides | the whole request}}`, and `make.js` opens the Claude app through a link that Anthropic made for this, with
+the request filled in. You read it and press Enter. Is it too long for a link, or is the app not there, then it is copied for you to paste.
 
 **The whiteboard** gets one thing per line, like `plot e^(2x) | y`. `sums.js` reads the formula sign by sign and turns it into
 a function. It never runs it as code. `graph.js` draws the curve, KaTeX the written maths. In a spoken answer each line waits
@@ -100,8 +124,9 @@ asked and it happens at once. Said in another way, Claude answers with a mark, l
 Your calendar comes the same way, names and times only. `day.js` decides whether a question is about your day, and only then it goes
 along to Claude. Settings, Your day, turns it off.
 
-**When are you done talking?** The speech model puts a full stop after everything, so a full stop says nothing. Blob waits 2.2
-seconds of quiet, 4 after a word like "and" or "because", and 1.2 after a whole question (`patience` in `turns.js`). It also ends
+**When are you done talking?** The speech model puts a full stop after everything, so a full stop says nothing. Blob waits 2
+seconds of quiet, 4 after a word like "and" or "because", 1.4 after a whole request ("Check my email.") and 0.9 after a whole
+question (`patience` in `turns.js`). It also ends
 when no new word came for a while, so a noisy room can't keep it waiting. Do you go on
 when it has already begun to think, it takes the question back (`takeBack` in `brain.js`), listens, and sends both parts as one.
 
@@ -160,7 +185,7 @@ four make it square-ish. Each wave is a spring. Touch it and the springs ring un
 **Talking.** The blob's page records tenths of a second of sound and sends them to `voice/listen.py`, a small Python
 program that turns them into words with Parakeet, a speech model by Nvidia that knows 25 languages. It writes the whole sentence
 again a few times a second, so the words get better while you talk. It takes about 1 GB of memory, and leaves after twelve minutes
-without talking. The model writes down every voice it hears, also a soft one from a video. So `apart` in `listen.py` cuts the words
+without talking, or after an hour when this PC has more than 4 GB free. The model writes down every voice it hears, also a soft one from a video. So `apart` in `listen.py` cuts the words
 into parts at the pauses and measures how loud each one was, and `yours` leaves out what is much softer than you. Somebody as loud as
 you still gets through. Its own voice is Pocket TTS. Both run here: no sound leaves this PC.
 
@@ -202,6 +227,17 @@ Claude that can do three things only: find, add and tick off. It never hears you
 it one ready-made call, and reads what Todoist answers straight from that call. The Claude you talk to gets your list only
 with a question that is about things to do, and can't reach any account itself.
 
+**Opening a program.** `apps.js` compares what you said with the names in the Start menu and the windows that are open. Is it open,
+then that window comes to the front, otherwise it is started. Only what stands in the Start menu can be started.
+
+**Using your screen.** Three files, each with one job. `hands.ps1` is the hands: it can click, type and scroll, and decides nothing.
+`driver.js` is the head and the brakes. It takes a picture, asks a Claude without any tools for the one next step ("click Save, at 640,
+212"), checks in code whether that is allowed, lets the hands do it, and looks again: about two seconds a step, thirty at most.
+`main.js` shows it: the line around your screen, the bubble, the question when it needs a yes. The brakes are in code and not in the
+instructions to Claude, because what stands on a page can be written by anybody, also by somebody who wants to fool it. Sending,
+deleting, posting, installing and accepting ask you first. Paying, passwords, password keepers, terminals and Claude itself: never.
+Did the answer come after reading a page, a mail or a file, then it asks before it begins at all.
+
 ## The files
 
 | File | What it does |
@@ -210,6 +246,9 @@ with a question that is about things to do, and can't reach any account itself.
 | `src/windows.js` | makes the windows and moves the blob |
 | `src/places.js`, `src/moves.js` | only sums: where things go, and how it gets there |
 | `src/brain.js`, `src/marks.js` | Claude: start, ask, listen, stop; and the marks in its answers |
+| `src/driver.js`, `src/hands.js`, `src/hands.ps1`, `src/apps.js` | using your screen, with its brakes; the mouse and keyboard; opening programs |
+| `src/point.js`, `src/ui/ink.html` | rings, lines and arrows on your screen |
+| `src/make.js` | hands something to make over to the Claude app |
 | `src/eye.js`, `src/ears.js`, `src/voice.js` | the picture of the screen; hearing; speaking |
 | `src/tasks.js`, `src/errand.js`, `src/clock.js` | the to-do list; the way to Todoist; timers |
 | `src/day.js`, `src/brief.js` | your calendar, for a question about your day; your morning brief |

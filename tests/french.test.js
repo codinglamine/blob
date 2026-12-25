@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { langOf, command, say } = require('../src/french');
 const { where } = require('../src/where'), { remote } = require('../src/remote');
-const { YES, NO, SEND, SAID, NOTHING_MORE, patience, scrap, goesOn } = require('../src/turns');
+const { YES, NO, SEND, SAID, NOTHING_MORE, patience, settles, scrap, goesOn } = require('../src/turns');
 const { dayish } = require('../src/day'), { taskish, whenOf } = require('../src/tasks'), { plain } = require('../src/voice');
 
 test('which language: the little words tell, and nothing to go by is the one from before', () => {
@@ -22,7 +22,9 @@ test('yes, no, send it, delete it: each with its own word', () => {
   for (const t of ['Oui.', 'yes', 'supprime pas', 'supprime le premier', 'don’t delete it', 'delete the first one', 'ne supprime pas ça']) assert.ok(!SAID.delete.test(t), t); for (const t of ['Merci !', 'Non, c’est bon.', 'c’est tout merci']) assert.ok(NOTHING_MORE.test(t), t);
 });
 test('it waits when you are still thinking, in French too', () => {
-  assert.equal(patience('Je voudrais savoir pourquoi'), 4000); assert.equal(patience('Explique-moi les acides et'), 4000); assert.equal(patience('C’est quoi la dérivée de x² ?'), 1200); assert.equal(patience('I want a car'), 2200);
+  assert.equal(patience('Je voudrais savoir pourquoi'), 4000); assert.equal(patience('Explique-moi les acides et'), 4000); assert.equal(patience('C’est quoi la dérivée de x² ?'), 900); assert.equal(patience('I want a car'), 2000);
+  for (const t of ['Check my email.', 'Hey Blob, can you add milk to my list.', 'Open Spotify.', 'Ouvre mes mails.', 'Explique-moi les acides.', 'Remind me to call Nora.']) assert.equal(patience(t), 1400, t);
+  for (const t of ['Show me.', 'Explain to me', 'Montre-moi.', 'Add milk and', 'Remind me to call the']) assert.equal(patience(t), 4000, t); for (const t of ['Yes, do it.', 'No thanks.', 'Send it.', 'Oui vas-y']) assert.ok(settles(t), t); assert.ok(!settles('Yes but make it shorter'));
   assert.ok(scrap('ah oui voilà')); assert.ok(!scrap('Et demain ?')); assert.ok(!goesOn('euh oui')); assert.ok(goesOn('mais avec trois termes'));
 });
 test('your day, your list, and a date in French', () => {

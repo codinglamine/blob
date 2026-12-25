@@ -4,7 +4,7 @@
 // off. Every other account and every other action is shut out before it starts. It never hears your question and never sees
 // your screen: the app hands it one ready-made call. What Todoist answers is read straight from the call, not retold by Claude.
 const { spawn } = require('child_process');
-const { forClaude } = require('./env');
+const { forClaude, notStarted } = require('./env');
 const os = require('os');
 const HOME = 'mcp__claude_ai_Todoist__', MAY = ['find-tasks', 'add-tasks', 'complete-tasks'];
 // What Claude Code would bring along otherwise. That is slow and costs a lot (half a million tokens for each step), so it is
@@ -32,7 +32,7 @@ class Errand {
     proc.stdout.on('data', (c) => { rest += c; for (let n = rest.indexOf('\n'); n >= 0; n = rest.indexOf('\n')) { let m = null; try { m = JSON.parse(rest.slice(0, n)); } catch {} rest = rest.slice(n + 1); if (m && proc === this.proc) this.hear(m); } });
     proc.stdin.on('error', () => {});
     const gone = (text) => { if (proc !== this.proc) return; this.proc = null; this.fail(oops(text)); };
-    proc.on('error', () => gone('Claude Code isn’t installed on this PC.')); proc.on('close', () => gone('Claude stopped before it got to Todoist. Try again.'));
+    proc.on('error', (err) => gone(notStarted(err))); proc.on('close', () => gone('Claude stopped before it got to Todoist. Try again.'));
     return proc;
   }
   end() { clearTimeout(this.timer); const p = this.proc; this.proc = null; if (p) { try { p.stdin.end(); } catch {} try { p.kill(); } catch {} } }

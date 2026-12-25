@@ -31,4 +31,4 @@
 .blob.joy .bl-joy { display: inline; }
 .blob:is(.asleep, .squint) .bl-eyes { transform: scaleY(.14); }
 .blob.hearing .bl-eyes { transform: scale(1.14); }
-@media (prefers-reduced-motion: reduce) { .blob, .bl-eyes, .bl-face, 
+@media (prefers-reduced-motion: reduce) { .bl-eyes, .bl-face, .bl-body { transition: none; } }

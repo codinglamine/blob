@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Blob</title>
+<link rel="stylesheet" href="look.css">
+<style>
+  /* Around the whole screen while Blob uses it, in its own colour. You can click right through it. */
+  body { margin: 0; } i { position: fixed; inset: 0; border: 3px solid var(--it, #62a4ff); border-radius: 14px; opacity: 0; transition: opacity 180ms ease-out; } i.on { opacity: 1; }
+  p { position: fixed; left: 50%; bottom: 16px; margin: 0; padding: 8px var(--pad); border-radius: var(--r-row); corner-shape: var(--curve); background: var(--ground); color: var(--ink); box-shadow: 0 0 0 0.5px var(--edge), 0 3px 12px var(--shade); font-size: 13.5px; font-weight: 560; opacity: 0; transform: translate(-50%, 8px); transition: opacity 180ms ease-out, transform 180ms ease-out; } p.on { opacity: 1; transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { i, p { transition: none; } }
+</style>
+</head>
+<body><i></i><p>Blob is using your screen. Esc stops it.</p>
+<script src="frame.js"></script></body>
+</html>

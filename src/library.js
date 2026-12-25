@@ -8,7 +8,9 @@ const KINDS = { 'image/jpeg': 1, 'image/png': 1, 'image/svg+xml': 1, 'image/gif'
 const MOST = 6, WIDE = 1280, HUGE = 1920, BIGGEST = 9e6, LATE = 9000;
 const FILL = new Set('a an the of in on for with and or to picture photo image photograph diagram chart map labelled labeled showing real'.split(' '));
 const OTHER = /[ _(.-](?:ar|az|be|bg|bn|bs|ca|cs|cy|da|de|el|eo|es|et|eu|fa|fi|fr|ga|gl|he|hi|hr|hu|hy|id|is|it|ja|ka|kk|ko|ku|la|lt|lv|mk|ml|mr|ms|nl|no|nn|pl|pt|pt-br|ro|ru|sk|sl|sq|sr|sv|ta|te|th|tr|uk|ur|uz|vi|zh|zh-hans|zh-hant)\)?\.\w+$/i; // the same picture with words in another language
-const RUDE = /\b(?:penis|vulva|vagina|genital|nud(?:e|es|ity)|naked|porn\w*|erotic\w*|sex(?:ual)?|masturbat\w*|breasts?|nipples?|anus|corpse|gore|suicide|execution)\b/i;
+const TONGUE = /\b(?:tamil|hindi|bengali|telugu|malayalam|kannada|marathi|gujarati|punjabi|urdu|arabic|persian|hebrew|russian|ukrainian|polish|czech|german|deutsch|french|spanish|espanol|italian|portuguese|dutch|swedish|norwegian|danish|finnish|greek|turkish|hungarian|romanian|serbian|croatian|bulgarian|chinese|japanese|korean|thai|vietnamese|indonesian|swahili|esperanto|catalan|basque)\b/i; // and with the language written out
+const RUDE = /\b(?:penis|vulva|vagina|genital|nud(?:e|es|ity)|naked|porn\w*|erotic\w*|sex(?:ual)?|masturbat\w*|breasts?|nipples?|anus|corpse|gore|suicide|execution|autops\w+|cadaver\w*)\b/i;
+const PARTS = /\b(?:diagrams?|anatomy|structure|parts|cross.section|labell?ed)\b/i; // it has to explain: rather a clear drawing of today than a photo, or a plate of 1900 full of small letters
 const words = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').match(/[a-z0-9]+/g) || [];
 const root = (w) => w.replace(/(?:ies|es|s)$/, '');
 const plain = (t, n = 120) => String(t || '').replace(/<[^>]*>/g, ' ').replace(/&(?:nbsp|#160);/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, '’').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -20,7 +22,9 @@ class Library {
     const r = await this.get(`https://${host}/w/api.php?${new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', redirects: '1', ...q })}`, { headers: HEAD, signal: AbortSignal.timeout(LATE) });
     if (r.status === 429 && tries) { await new Promise((done) => setTimeout(done, this.pause || Math.min(6, Number(r.headers.get('retry-after')) || 2) * 1000 + 400)); return this.ask(host, q, tries - 1); } // too many questions in a row: it says how long to wait
     if (!r.ok) throw new Error('The picture library didn’t answer.');
-    return ((await r.json()).query || {}).pages || [];
+    const j = await r.json(); if (j.error) { // "too busy" comes as if it were an answer: once more, a moment later
+      if (/busy|lag|limit|timeout/i.test(j.error.code) && tries) { await new Promise((done) => setTimeout(done, this.pause || 900)); return this.ask(host, q, tries - 1); } throw new Error('The picture library didn’t answer.'); }
+    return (j.query || {}).pages || [];
   }
 
   // Up to six pictures, the likeliest one first. what: a few words, such as "periodic table".
@@ -30,17 +34,21 @@ class Library {
     return this.kept.get(key);
   }
   async find(what) {
-    const wanted = words(what).filter((w) => !FILL.has(w)).map(root), by = (a, b) => a.index - b.index;
+    const wanted = words(what).filter((w) => !FILL.has(w)).map(root), by = (a, b) => a.index - b.index, about = wanted.filter((w) => !PARTS.test(w));
+    const parts = PARTS.test(what), name = String(what).replace(new RegExp(PARTS.source, 'gi'), ' ').replace(/\b(?:photo|picture|image|map|chart|of|the|an?)\b/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || String(what).slice(0, 80), img = { prop: 'pageimages', piprop: 'name' };
     const [pages, files] = await Promise.all([
-      this.ask('en.wikipedia.org', { generator: 'search', gsrsearch: String(what).slice(0, 80), gsrlimit: '1', prop: 'pageimages', piprop: 'name' }).catch(() => []),
+      // The article with that name. Only when there is none it is searched for: the search is slower, and sometimes too busy.
+      this.ask('en.wikipedia.org', { titles: name[0].toUpperCase() + name.slice(1), ...img }).catch(() => []).then((l) => (l[0] && !l[0].missing ? l : this.ask('en.wikipedia.org', { generator: 'search', gsrsearch: String(what).slice(0, 80), gsrlimit: '1', ...img }).catch(() => []))),
       this.ask('commons.wikimedia.org', { generator: 'search', gsrnamespace: '6', gsrlimit: '16', gsrsearch: String(what).slice(0, 80), ...INFO }).catch((e) => e),
     ]);
     // Is there an article with exactly that name? Then its own picture is nearly always the right one.
     const page = pages[0], exact = page && page.pageimage && words(page.title.replace(/\(.*\)/, '')).filter((w) => !FILL.has(w)).every((w) => wanted.includes(root(w))) && page.pageimage;
+    // What stands in the article itself: when the library fails or finds nothing, and when it is about the parts of something.
+    const inside = page && (parts || files instanceof Error || !files.length) ? (await this.ask('en.wikipedia.org', { titles: page.title, generator: 'images', gimlimit: '30', ...INFO }).catch(() => [])).filter((p) => !/icon|logo|commons|wiki|symbol|padlock|edit|question|ambox|\.(?:ogg|oga|ogv|webm|pdf)$/i.test(p.title)).map((p, i) => ({ ...p, index: i + 1 })) : [];
     const first = exact ? await this.ask('commons.wikimedia.org', { titles: 'File:' + exact, ...INFO }).catch(() => []) : [];
-    if (files instanceof Error && !first.length) throw files;
-    const seen = new Set(), all = [...first, ...(files instanceof Error ? [] : files.sort(by))].map(card).filter((c) => c && !seen.has(c.name) && seen.add(c.name));
-    const score = (c, i) => i + (OTHER.test(c.name) ? 12 : 0) + (/[^\x00-\u024f]/.test(c.name) ? 6 : 0) + (c.w < 500 && c.kind !== 'image/svg+xml' ? 6 : 0) - wanted.filter((w) => words(c.name).map(root).includes(w)).length * 1.5 - (first.length && c.name === card(first[0])?.name ? 50 : 0);
+    if (files instanceof Error && !first.length && !inside.length) throw files;
+    const seen = new Set(), all = [...first, ...(files instanceof Error ? [] : files.sort(by)), ...inside].map(card).filter((c) => c && !seen.has(c.name) && seen.add(c.name));
+    const said = (c) => words(c.name.replace(/([a-z])([A-Z])/g, '$1 $2')).map(root), score = (c, i) => i + (OTHER.test(c.name) || (TONGUE.test(c.name.replace(/_/g, ' ')) && !TONGUE.test(what)) ? 12 : 0) + (/[^\x00-\u024f]/.test(c.name) ? 6 : 0) + (c.w < 500 && c.kind !== 'image/svg+xml' ? 6 : 0) + (parts ? (c.kind === 'image/svg+xml' ? -5 : 0) + (/\b(?:gray\d*|sobo|brockhaus|plate|18\d\d|19[0-2]\d)\b/i.test(c.name.replace(/_/g, ' ')) ? 14 : 0) + (/unlabell?ed|blank|no.?text|num(?:bered|bers|label)/i.test(c.name) ? 8 : 0) + (/diagram|scheme|schematic|anatomy|structure|parts|labell?ed/i.test(c.name) ? -5 : 0) + (about.some((w) => said(c).includes(w)) ? 0 : 9) : 0) + (about.length > 1 ? about.filter((w) => !said(c).includes(w)).length * 5 : 0) - wanted.filter((w) => said(c).includes(w)).length * 1.5 - (first.length && c.name === card(first[0])?.name ? (parts && c.kind !== 'image/svg+xml' ? 6 : 50) : 0);
     return all.map((c, i) => [score(c, i), c]).sort((a, b) => a[0] - b[0]).slice(0, MOST).map(([, c]) => c);
   }
   // The picture itself, as something a page can show. large: for the big view.

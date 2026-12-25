@@ -5,8 +5,6 @@ const card = $('card'), log = $('log'), input = $('input'), body = document.body
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let state = null, drawn = 0, shownChat = '', files = [], placeholder = '';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = d; return s; };
-const CROSS = '<path d="M18 6 6 18M6 6l12 12"/>', BOARD = '<rect x="3" y="4" width="18" height="13" rx="2.500"/><path d="M7 13c2-5 3.500-5 5-2s3 1.500 5-2M9 21l1.500-4M15 21l-1.500-4"/>', LETTER = '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.500 8 6 8-6"/>', BELL = '<path d="M6 9.500a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4s2-1.500 2-6.500"/><path d="M10 19.500a2.200 2.200 0 0 0 4 0"/>', SCREEN = '<rect x="3" y="4.500" width="18" height="12.500" rx="3"/><path d="M9 20.500h6"/>';
 const STEPS = { think: 'Thinking', look: 'Looking at your screen', web: 'Searching the web', write: 'Writing', into: 'Looking in your account' };
 const drawSettings = settingsPage($('settings-inner'), app.send), drawTodo = todoPage($('todo-inner'), app.send), drawNews = newsPage($('news-inner'), app.send), brief = briefList($('brief-inner'), $('brief-foot'), app.send), mail = briefList($('mail-inner'), $('mail-foot'), app.send, 'mail');
 
@@ -15,7 +13,7 @@ let tall = 0;
 function fit() {
   if (!state) return;
   const view = body.dataset.view, inner = document.querySelector(`.view[data-view="${view}"] .inner`);
-  const want = Math.min(state.max, Math.ceil($('head').offsetHeight + inner.offsetHeight + (view === 'chat' ? $('composer').offsetHeight + 8 : view === 'brief' || view === 'mail' ? $(view + '-foot').offsetHeight : 0)));
+  const want = Math.min(state.max, Math.ceil($('head').offsetHeight + inner.offsetHeight + (view === 'chat' ? $('composer').offsetHeight + 10 : view === 'brief' || view === 'mail' ? $(view + '-foot').offsetHeight : 0)));
   if (want === tall) return edges();
   tall = want; card.style.transitionDuration = state.busy && state.draft ? '110ms' : ''; card.style.height = want + 'px'; // while words come in it keeps up with them
   app.send('tall', want);
@@ -78,19 +76,27 @@ function letter(m, open) {
   const out = [], tell = () => app.send('mail-edit', { id: m.id, to: to.value, subject: about.value, body: words.value }), field = (name, value, one = true) => { const l = el('label', 'to_'), i = el(one ? 'input' : 'textarea'); l.append(el('span', '', name), i); i.value = value; i.readOnly = !open; i.spellcheck = false; i.setAttribute('aria-label', name); i.oninput = () => { if (!one) tall_(); tell(); }; i.onkeydown = (e) => e.stopPropagation(); out.push(l); return i; };
   const to = field('To', m.mail.to), cc = m.mail.cc || m.mail.bcc ? field('Cc', [m.mail.cc, m.mail.bcc && `${m.mail.bcc} (bcc)`].filter(Boolean).join(', ')) : null, about = field('Subject', m.mail.subject), words = field('Message', m.mail.body, false); if (cc) cc.readOnly = true;
   if (m.mail.kind === 'reply' && !m.mail.subject) about.closest('label').remove(), out.splice(out.indexOf(about.closest('label')), 1);
-  words.closest('label').className = 'words_'; const tall_ = () => { words.style.height = '0px'; words.style.height = words.scrollHeight + 'px'; fit(); }; requestAnimationFrame(tall_); return out;
+  words.closest('label').className = 'words_'; const tall_ = () => { words.style.height = '0px'; words.style.height = words.scrollHeight + 'px'; fit(); }; requestAnimationFrame(tall_);
+  // Who it goes to, on the colour, with their face; the letter itself on a sheet.
+  const h = el('div', 'head_'), who = el('div'), sheet = el('div', 'sheet'), face = () => faceFor(to.value === m.mail.to ? m.mail.who || to.value : to.value), top = out.shift(); who.append(top, el('small', '', m.mail.kind === 'reply' ? (m.mail.who ? `Your reply to ${m.mail.who}` : 'Your reply') : m.mail.kind === 'draft' ? 'A draft' : 'A new mail')); h.append(face(), who); to.addEventListener('input', () => h.firstChild.replaceWith(face())); sheet.append(...out); return [h, sheet];
 }
+const plateKey = (m) => JSON.stringify([m.how, state.plate === m.id, m.cards.map((c) => { const h = c.helper && state.crew.find((x) => x.id === c.helper); return h ? h.state + h.now : c.helper || ''; })]);
 function message(m) {
-  if (m.role === 'bell') { const b = el('div', 'msg bell'); b.append(icon(BELL), el('span', '', m.text)); return b; }
+  if (m.role === 'bell') { const b = el('div', 'msg bell'); b.append(iconOf('bell'), el('span', '', m.text)); return b; }
   if (m.role === 'error' || m.role === 'note') return el('div', 'msg ' + m.role, m.text);
+  if (m.role === 'plate') { // what it could take off your hands: a card for each, and off they go when you say so
+    const b = el('div', 'msg plate'), open = state.plate === m.id; b.dataset.ask = m.id; b.dataset.key = plateKey(m); const cards = el('div', 'cards');
+    cards.append(...m.cards.map((c, i) => { const h = c.helper && state.crew.find((x) => x.id === c.helper), k = el('div', 'card_'), about = kindOf(c.name, (c.from || []).join(' '), c.what); k.dataset.tint = about.tint; k.append(tileOf(about.icon), el('b', '', c.name), el('p', '', c.what)); if (c.helper) { const g = el('button', 'to', !h ? 'Gone' : h.state === 'done' ? 'Done. Look at it' : h.state === 'works' ? h.now || 'Working on it' : h.state === 'waits' ? 'Waits for its turn' : 'Didn’t work'); g.type = 'button'; g.disabled = !h; g.onclick = () => app.send('view', 'crew'); k.append(g); } else if (open) { const d = el('button', 'yes', 'Do it'); d.type = 'button'; d.onclick = () => app.send('plate', { id: m.id, list: [i] }); k.append(d); } return k; })); b.append(cards);
+    const left = m.cards.map((c, i) => i).filter((i) => !m.cards[i].helper); if (open && left.length) { const r = el('div', 'yn'), all = el('button', 'yes', left.length === 2 ? 'Do both' : `Do all ${left.length}`), no = el('button', 'no', 'Not now'); all.type = no.type = 'button'; all.onclick = () => app.send('plate', { id: m.id, list: left }); no.onclick = () => app.send('plate', { id: m.id, list: [] }); if (left.length > 1) r.append(all); r.append(no); b.append(r); } return b;
+  }
   if (m.role === 'ask') { // something in one of your accounts: what it will be, and a yes or a no
-    const b = el('div', 'msg asks'), open = !m.how && state.pending === m.id; b.dataset.ask = m.id; b.dataset.key = `${m.how || ''}${state.pending === m.id}`; if (m.mail) { b.classList.add('letter'); b.append(...letter(m, open)); } else { b.append(el('b', '', m.text)); if (m.detail) b.append(el('p', '', m.detail)); }
+    const b = el('div', 'msg asks'), open = !m.how && state.pending === m.id; b.dataset.ask = m.id; b.dataset.key = `${m.how || ''}${state.pending === m.id}`; if (m.mail) { b.classList.add('letter'); b.dataset.tint = 'blue'; b.append(...letter(m, open)); } else { const about = kindOf(m.text, m.from || m.app, m.detail), h = el('div', 'head_'), t = el('div'); b.dataset.tint = about.tint; t.append(el('b', '', m.text)); if (m.detail) t.append(el('p', '', m.detail)); h.append(tileOf(about.icon), t); b.append(h); }
     if (open && m.mail) { const r = el('div', 'yn'), press = (cls, text, more) => { const x = el('button', cls, text); x.type = 'button'; x.onclick = () => app.send('agree', { id: m.id, ...more }); r.append(x); }; if (m.mail.kind !== 'draft') press('yes', 'Send', { yes: true }); press(m.mail.kind === 'draft' ? 'yes' : 'keep', 'Save as draft', { yes: true, draft: true }); press('no', 'Don’t', { yes: false }); b.append(r); }
     else if (open) { const r = el('div', 'yn'), yes = el('button', 'yes', m.word === 'send' ? 'Send' : m.word === 'delete' ? 'Delete' : 'Do it'), no = el('button', 'no', 'Don’t'); yes.type = no.type = 'button'; yes.onclick = () => app.send('agree', { id: m.id, yes: true }); no.onclick = () => app.send('agree', { id: m.id, yes: false }); r.append(yes, no); b.append(r); }
-    else { const s = el('span', 'how', m.how === 'done' ? (m.word === 'send' ? 'Sent' : m.mail ? 'Saved in your drafts' : 'Done') : m.how === 'busy' ? 'Doing it' : m.how === 'bad' ? 'Didn’t work' : 'Not done'); if (m.link) { const l = el('button', 'to', 'Open'); l.type = 'button'; l.onclick = () => app.send('link', m.link); const r = el('div', 'yn'); r.append(s, l); b.append(r); } else b.append(s); }
+    else { const s = el('span', 'how', m.how === 'done' ? (m.word === 'send' ? 'Sent' : m.mail ? 'Saved in your drafts' : 'Done') : m.how === 'claude' ? (m.copied ? 'Copied. Paste it in Claude' : 'In Claude. Press Enter there') : m.how === 'busy' ? 'Doing it' : m.how === 'bad' ? 'Didn’t work' : 'Not done'); if (m.link) { const l = el('button', 'to', m.how === 'claude' ? 'Open again' : 'Open'); l.type = 'button'; l.onclick = () => app.send('link', m.link); const r = el('div', 'yn'); r.append(s, l); b.append(r); } else b.append(s); }
     return b;
   }
-  if (m.role === 'claude') { const b = el('div', 'msg claude'); b.append(markdown(m.text)); if (m.board) { const c = el('button', 'onboard'); c.type = 'button'; c.append(icon(BOARD), el('span', '', 'Show the whiteboard')); c.onclick = () => app.send('board', m.board); b.append(c); } if (m.mail) { const c = el('button', 'onboard'); c.type = 'button'; c.append(icon(LETTER), el('span', '', 'Show the list')); c.onclick = () => app.send('view', 'mail'); b.append(c); } return b; }
+  if (m.role === 'claude') { const b = el('div', 'msg claude'); b.append(markdown(m.text)); if (m.board) { const c = el('button', 'onboard'); c.type = 'button'; c.append(iconOf('board'), el('span', '', 'Show the whiteboard')); c.onclick = () => app.send('board', m.board); b.append(c); } if (m.mail) { const c = el('button', 'onboard'); c.type = 'button'; c.append(iconOf('mail'), el('span', '', 'Show the list')); c.onclick = () => app.send('view', 'mail'); b.append(c); } return b; }
   const b = el('div', 'msg user');
   if (m.thumb) { const i = el('img', 'shot'); i.src = m.thumb; i.alt = 'Your screen, as it was sent'; b.append(i); }
   b.append(el('div', 'bubble', m.text));
@@ -98,9 +104,9 @@ function message(m) {
   if (with_.length) b.append(el('div', 'with', 'With ' + with_.join(', ')));
   return b;
 }
-const IDEAS = [['Help me with this exercise', 'Help me with the exercise on my screen.', true], ['Explain what’s on my screen', 'Help me understand what’s on my screen.', true], ['Check what I wrote', 'Check what I wrote on my screen for mistakes.', true], ['Quiz me on this', 'Quiz me on what’s on my screen.', true], ['Pick a part of my screen', 'part', false]];
-$('ideas').append(...IDEAS.map(([text, ask, seen], i) => {
-  const b = el('button', 'idea'); b.type = 'button'; b.style.setProperty('--i', i); b.append(el('span', '', text)); if (seen) b.append(icon(SCREEN));
+const IDEAS = [['Help me with this exercise', 'Help me with the exercise on my screen.', 'learn', 'purple'], ['Explain what’s on my screen', 'Help me understand what’s on my screen.', 'search', 'blue'], ['Check what I wrote', 'Check what I wrote on my screen for mistakes.', 'write', 'yellow'], ['Quiz me on this', 'Quiz me on what’s on my screen.', 'todo', 'green'], ['Pick a part of my screen', 'part', 'part', 'pink']];
+$('ideas').append(...IDEAS.map(([text, ask, look, tint], i) => {
+  const b = el('button', 'idea'); b.type = 'button'; b.style.setProperty('--i', i); b.dataset.tint = tint; b.append(tileOf(look), el('span', '', text));
   b.onclick = () => { if (ask === 'part') app.send('part'); else if (ask) app.send('ask', { text: ask, screen: true, files: [] }); else { placeholder = 'What should I look up?'; input.placeholder = placeholder; input.focus(); } };
   return b;
 }));
@@ -113,7 +119,7 @@ function drawChat() {
   if (id !== shownChat || msgs.length < drawn) { log.textContent = ''; drawn = 0; log.classList.toggle('quiet', id !== shownChat && asked && !state.busy); shownChat = id; follow = true; }
   const live = log.querySelector('.live');
   if (live && (msgs.length > drawn || !state.draft)) { live.remove(); if (msgs[drawn] && msgs[drawn].role === 'claude') log.classList.add('swap'); }
-  for (const m of msgs.slice(0, drawn)) if (m.role === 'ask') { const b = log.querySelector(`[data-ask="${m.id}"]`), key = `${m.how || ''}${state.pending === m.id}`; if (b && b.dataset.key !== key) b.replaceWith(message(m)); }
+  for (const m of msgs.slice(0, drawn)) if (m.role === 'ask' || m.role === 'plate') { const b = log.querySelector(`[data-ask="${m.id}"]`), key = m.role === 'plate' ? plateKey(m) : `${m.how || ''}${state.pending === m.id}`; if (b && b.dataset.key !== key) b.replaceWith(message(m)); }
   for (; drawn < msgs.length; drawn++) log.append(message(msgs[drawn]));
   if (state.draft.trim()) {
     let d = log.querySelector('.live');
@@ -123,6 +129,7 @@ function drawChat() {
   requestAnimationFrame(() => log.classList.remove('swap'));
   $('hero').hidden = asked; $('turn').hidden = !asked;
   const last = msgs[msgs.length - 1], hint = !state.busy && last && last.hint, piece = !state.busy && !hint && last && last.piece;
+  const more = !state.busy && state.settings.suggest && last && last.next ? last.next : []; // what you could say next
   $('turn').classList.toggle('busy', state.busy);
   const step = STEPS[state.step] || '';
   if ($('step').textContent !== step) { $('step').textContent = step; if (!calm.matches) $('step').animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' }); }
@@ -130,8 +137,8 @@ function drawChat() {
   $('copy').hidden = !msgs.some((m) => m.role === 'claude'); $('again').hidden = !state.canAgain;
   clearInterval(clock); tellTime(); if (state.busy) clock = setInterval(tellTime, 1000);
   // Under a hint: what you may want next. The answer is offered after three.
-  const chips = piece ? [['Got it, go on', 'Got it, go on.'], ['Say it another way', 'I don’t get it yet. Say it another way.'], ['Give me an exercise', 'Give me a small exercise on this.']] : !hint ? [] : [['Another hint', 'Give me another hint.'], ['Check my try', null], ...(hint >= 3 ? [['Show the answer', 'Show me the answer, step by step.']] : [])];
-  const key = hint || piece ? id + drawn : '';
+  const chips = piece ? [['Got it, go on', 'Got it, go on.'], ['Say it another way', 'I don’t get it yet. Say it another way.'], ['Give me an exercise', 'Give me a small exercise on this.']] : !hint ? more.map((t) => [t, t]) : [['Another hint', 'Give me another hint.'], ['Check my try', null], ...(hint >= 3 ? [['Show the answer', 'Show me the answer, step by step.']] : [])];
+  const key = hint || piece || more.length ? id + drawn : '';
   if ($('hints').dataset.key !== key) { $('hints').dataset.key = key; $('hints').replaceChildren(...chips.map(([text, ask], i) => { const b = el('button', '', text); b.type = 'button'; b.style.animationDelay = `${i * 40}ms`; b.onclick = () => { if (ask) app.send('ask', { text: ask, files: [] }); else { input.value = 'Here’s my try: '; grow(); input.focus(); input.setSelectionRange(input.value.length, input.value.length); } }; return b; })); }
   $('hints').hidden = !chips.length;
   body.classList.toggle('asked', asked); setTitle(state.chat.title || 'Blob');
@@ -140,6 +147,8 @@ function drawChat() {
   input.placeholder = placeholder || (asked ? 'Reply' : 'Ask anything');
 }
 
+const RUNS = { blue: '#62a4ff', red: '#ff7b74', green: '#5ccf87', yellow: '#ffd45e', purple: '#a78fff', pink: '#ff92bd', orange: '#ffab6b', teal: '#4accc9' };
+const mates = crewList($('crew-inner'), (what, x) => app.send(what, x), (t) => markdown(t), () => requestAnimationFrame(fit), (tint) => blobSvg({ color: 'custom', custom: RUNS[tint] || RUNS.blue, shape: (state && state.settings.shape) || 'round', wear: [] }, 30)); app.on('open-one', (id) => { if (state && state.view === 'crew') mates.draw(state.crew, id); });
 function setTitle(text) {
   const t = $('title'); if (t.textContent === text) return;
   t.textContent = text; if (!calm.matches && getComputedStyle(t).opacity === '1' && !(body.classList.contains('asked') && body.dataset.view === 'chat')) t.animate([{ opacity: 0, transform: 'translateX(6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
@@ -151,7 +160,7 @@ function drawPast() {
   const rows = state.past.map((c, i) => {
     const r = el('div', 'old' + (c.id === state.chat.id ? ' on' : '')), x = el('button', 'ib'); r.tabIndex = 0; r.setAttribute('role', 'button');
     r.append(el('span', '', c.title || 'Chat'), el('time', '', day(c.at)));
-    x.type = 'button'; x.title = 'Delete'; x.setAttribute('aria-label', 'Delete ' + c.title); x.append(icon(CROSS)); x.onclick = (e) => { e.stopPropagation(); r.classList.add('gone'); setTimeout(() => app.send('forget', c.id), calm.matches ? 0 : 170); };
+    x.type = 'button'; x.title = 'Delete'; x.setAttribute('aria-label', 'Delete ' + c.title); x.append(iconOf('close')); x.onclick = (e) => { e.stopPropagation(); r.classList.add('gone'); setTimeout(() => app.send('forget', c.id), calm.matches ? 0 : 170); };
     r.style.setProperty('--i', Math.min(i, 12)); r.onpointerenter = () => light(r);
     r.append(x); r.onclick = () => app.send('open', c.id); r.onkeydown = (e) => { if (e.key === 'Enter' && e.target === r) app.send('open', c.id); };
     return r;
@@ -169,19 +178,20 @@ app.on('state', (s) => {
   const was = state; state = s;
   document.documentElement.dataset.scheme = s.dark ? 'dark' : 'light';
   const fill = blobFill(s.settings), own = s.settings.button === 'blob';
-  document.documentElement.style.setProperty('--strong', own ? fill : 'var(--ink)');
+  document.documentElement.style.setProperty('--mine', fill); document.documentElement.style.setProperty('--strong', own ? fill : 'var(--ink)');
   document.documentElement.style.setProperty('--strong-on', own ? (isDark(fill) ? '#ffffff' : '#0c0c0e') : 'var(--on)');
   body.classList.toggle('down', s.grow === 'down');
   document.documentElement.style.setProperty('--ox', s.origin.x + 'px'); document.documentElement.style.setProperty('--oy', s.origin.y);
   const moved = body.dataset.view !== s.view;
   body.dataset.view = s.view;
-  if (s.view !== 'chat') setTitle({ past: 'Earlier chats', todo: 'To-dos', brief: 'Your brief', mail: 'Your mail', news: 'What’s new' }[s.view] || 'Settings');
+  if (s.view !== 'chat') setTitle({ past: 'Earlier chats', todo: 'To-dos', brief: 'Your brief', mail: 'Your mail', news: 'What’s new', crew: 'Agents' }[s.view] || 'Settings');
   if (s.view === 'settings') drawSettings(s.settings, s);
   if (s.view === 'past') { $('past-inner').classList.toggle('still', !moved); drawPast(); }
   if (s.view === 'todo') drawTodo(s.tasks, moved);
   if (s.view === 'brief') { brief.draw(s.brief); if (moved) $('brief-inner').parentNode.scrollTop = 0; }
   if (s.view === 'mail') { mail.draw(s.mail); if (moved) $('mail-inner').parentNode.scrollTop = 0; }
   if (s.view === 'news') { drawNews(s.news, s.friends); if (moved) $('news-inner').parentNode.scrollTop = 0; }
+  if (s.view === 'crew') mates.draw(s.crew);
   if (s.view === 'chat') drawChat();
   hearing(s.voice);
   ready();
@@ -215,7 +225,7 @@ $('composer').addEventListener('submit', (e) => {
   input.value = ''; placeholder = ''; files = []; drawFiles(); $('screen').checked = false; follow = true; grow();
 });
 let typed = 0;
-input.addEventListener('input', () => { grow(); const t = Date.now(); if (t - typed > 110) { typed = t; app.send('typing'); } }); // the blob looks at what you type
+input.addEventListener('input', () => { grow(); const t = Date.now(); if (t - typed > 110) { typed = t; app.send('typing', input.value); } }); // the blob looks at what you type
 input.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('composer').requestSubmit(); }
   else if (e.key === 'ArrowUp' && !input.value) { const m = state.chat.msgs.filter((x) => x.role === 'user').pop(); if (m) { e.preventDefault(); input.value = m.text; grow(); } }
@@ -263,7 +273,7 @@ async function add(list) {
 }
 function drawFiles() {
   $('files').hidden = !files.length;
-  $('files').replaceChildren(...files.map((f) => { const b = el('div', 'file' + (f.pic ? ' pic' : '')), x = el('button', 'ib'); if (f.pic) { const p = el('img'); p.src = f.pic; p.alt = ''; b.append(p); } x.type = 'button'; x.title = 'Remove'; x.setAttribute('aria-label', 'Remove ' + f.name); x.append(icon(CROSS)); x.onclick = () => { b.classList.add('gone'); setTimeout(() => { files.splice(files.indexOf(f), 1); drawFiles(); ready(); }, calm.matches ? 0 : 130); }; if (f.shown) b.style.animation = 'none'; f.shown = true; b.append(el('span', '', f.name), x); return b; }));
+  $('files').replaceChildren(...files.map((f) => { const b = el('div', 'file' + (f.pic ? ' pic' : '')), x = el('button', 'ib'); if (f.pic) { const p = el('img'); p.src = f.pic; p.alt = ''; b.append(p); } x.type = 'button'; x.title = 'Remove'; x.setAttribute('aria-label', 'Remove ' + f.name); x.append(iconOf('close')); x.onclick = () => { b.classList.add('gone'); setTimeout(() => { files.splice(files.indexOf(f), 1); drawFiles(); ready(); }, calm.matches ? 0 : 130); }; if (f.shown) b.style.animation = 'none'; f.shown = true; b.append(el('span', '', f.name), x); return b; }));
 }
 // Given by the blob: something you dropped on it, copied, or picked from the screen.
 app.on('files', async (list) => {

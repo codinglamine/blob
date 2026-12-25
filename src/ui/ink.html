@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; media-src mediastream: blob:">
+<title>Blob</title>
+<link rel="stylesheet" href="look.css">
+<style>
+  /* What Blob draws on your screen, over the real thing. You click right through it (point.js). Each drawing is a layer of its own: it
+     goes along when the page under it is scrolled, and behind the bars that stay (follow.js). */
+  .one { position: fixed; inset: 0; clip-path: inset(var(--top, 0px) 0 var(--foot, 0px) 0); transition: opacity 180ms ease-out; }
+  .one.past { opacity: 0.42; } .one.runs { opacity: 0.55; transition-duration: 70ms; } .one.lost { opacity: 0; }
+  .with { position: absolute; inset: 0; will-change: transform; }
+  svg.sheet { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke-linejoin: round; stroke-linecap: round; }
+  .pen, .right, .wrong, .marker { stroke: none; } .pen { fill: var(--it, #62a4ff); } .air { fill: #fff; stroke: #fff; stroke-width: 3.4; } .right { fill: #22a75a; } .wrong { fill: #f0443e; }
+  .marker { fill: #ffd83d; opacity: 0.42; }
+  .hand { fill: none; stroke: #fff; stroke-width: 26; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw var(--ms, 380ms) cubic-bezier(0.45, 0.1, 0.25, 1) var(--late, 0ms) forwards; }
+  p { position: fixed; margin: 0; padding: 6px 14px; max-width: 320px; border-radius: 16px; corner-shape: var(--curve); background: var(--it, #62a4ff); color: var(--on-it, #0c0c0e); box-shadow: 0 0 0 1.75px #fff; font-size: 14.5px; line-height: 19px; font-weight: 640; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: translateY(5px) scale(0.95); animation: come 180ms ease-out 260ms forwards; }
+  p.right { background: #22a75a; color: #fff; } p.wrong { background: #f0443e; color: #fff; }
+  body { transition: opacity 180ms ease-out; } body.gone { opacity: 0; }
+  @keyframes draw { to { stroke-dashoffset: 0; } } @keyframes come { to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .hand, p { animation-duration: 1ms; animation-delay: 0ms; } }
+</style>
+</head>
+<body class="blob">
+<script src="follow.js"></script>
+<script src="pen.js"></script>
+<script src="ink.js"></script></body>
+</html>

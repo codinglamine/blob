@@ -3,7 +3,7 @@
 const net = require('net');
 const LONG = 16000;
 
-// Blob's own door. The notch says {do: "open"} when you press the Copilot key (with view: "past", from Ridge, your earlier chats), and {do: "ask", text, spoken} for a question you
+// Blob's own door. The notch says {do: "open"} when you press the Copilot key (with view: "past", from Ridge, your earlier chats; with view: "crew", its agents, which the notch can also stop: {do: "crew-stop", id}), and {do: "ask", text, spoken} for a question you
 // typed or said there. Ridge says {do: "talk", about: "brief"} from your morning brief, or "easel". Anything else is ignored.
 function door(name, on) {
   const server = net.createServer((c) => {
@@ -13,7 +13,7 @@ function door(name, on) {
       for (let n = all.indexOf('\n'); n >= 0; n = all.indexOf('\n')) {
         let m = null; try { m = JSON.parse(all.slice(0, n)); } catch {} all = all.slice(n + 1);
         if (!m || typeof m !== 'object') continue;
-        if (m.do === 'talk') on.talk(m); else if (m.do === 'open') on.open(m); else if (m.do === 'ask' && typeof m.text === 'string' && m.text.trim()) on.ask(m.text.trim().slice(0, 4000), m.spoken === true);
+        if (m.do === 'talk') on.talk(m); else if (m.do === 'open') on.open(m); else if (m.do === 'crew-stop' && on.stop && typeof m.id === 'string') on.stop(m.id.slice(0, 40)); else if (m.do === 'ask' && typeof m.text === 'string' && m.text.trim()) on.ask(m.text.trim().slice(0, 4000), m.spoken === true);
       }
     });
   });

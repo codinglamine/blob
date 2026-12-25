@@ -23,6 +23,12 @@ test('your list only goes along when it is about that', () => {
   for (const t of ['What do I have to do today?', 'remind me to call Sam', 'add it to my list', 'What’s on tomorrow?', 'tick off the maths one', 'I need to hand in my essay on Friday']) assert.ok(taskish(t), t);
   for (const t of ['Why is the sky blue?', 'Solve y′ = 2y', 'What does this error mean?']) assert.ok(!taskish(t), t);
 });
+test('a question doesn’t wait long for a list that is there already, and says from when it is', async () => {
+  let answer; const errand = { do_: () => new Promise((yes) => { answer = () => yes({ tasks: [{ id: 'a', content: 'Maths', dueDate: '2026-12-24' }, { id: 'b', content: 'Essay', dueDate: '2026-12-28' }] }); }) }, t = new Tasks({ errand, now: () => now });
+  let there = false; const first = t.ready(20, 5000).then(() => { there = true; }); await new Promise((r) => setTimeout(r, 60)); assert.equal(there, false); answer(); await first; assert.equal(t.list.length, 2); assert.ok(!/as it was/.test(t.story())); // nothing yet: that is worth waiting for
+  t.put([{ id: 'a', title: 'Maths', due: now, timed: false }]); t.at = Date.now() - 40 * 60000; const from = Date.now(); await t.ready(30, 5000); assert.ok(Date.now() - from < 1000);
+  assert.match(t.story(), /^\(as it was at \d\d:\d\d; it is being read again\)\n1\. Maths/); answer(); await t.busy; assert.equal(t.told.length, 1); assert.equal(t.list.length, 2); assert.ok(!t.old); // number 1 is still what Claude was told
+});
 test('your list from Todoist: read, added to, ticked off, and nothing sent that you took back', async () => {
   const calls = []; let say = {}; const errand = { do_: async (name, input) => { calls.push([name, input]); const r = say[name]; if (r instanceof Error) throw r; return typeof r === 'function' ? r(input) : r || {}; } }, t = new Tasks({ errand, now: () => now });
   say['find-tasks'] = { tasks: [{ id: 'c', content: 'Maths', dueDate: '2026-12-24T17:00:00' }, { id: 'a', content: 'Late [one](https://x.y)', dueDate: '2026-12-20' }, { id: 'd', content: 'Some day' }, { id: 'c', content: 'Maths', dueDate: '2026-12-24' }] };

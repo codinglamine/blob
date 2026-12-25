@@ -9,7 +9,7 @@
 // Asked to show it or to read it out, Blob needs no Claude for that: the list (ui/brief.js) and the words (readOut) are made here.
 const { bare } = require('./french');
 const { dayish } = require('./day');
-const briefish = (t) => /\b(?:morning|daily|my|the|this)\s+brief(?:ing)?\b|\bbrief(?:ing)?\s+(?:page|today)\b/i.test(String(t || '')) || /\b(?:mon|le|du|ce) (?:brief|briefing|point du matin|resume du matin)\b/.test(bare(t));
+const briefish = (t) => /\b(?:morning|daily|my|the|this)\s+(?:(?:whole|entire|full|complete|new|own|little)\s+)*brief(?:ing)?\b|\bbrief(?:ing)?\s+(?:page|today)\b/i.test(String(t || '')) || /\b(?:mon|le|du|ce) (?:petit )?(?:brief|briefing|point du matin|resume du matin)\b/.test(bare(t));
 const PARTS = { start: 'The one thing to start with', today: 'Today, hour by hour', needs: 'Needs them', did: 'What the daily agent did', offers: 'What it offers to do', coming: 'Coming up' };
 const tidy = (t, n) => String(t || '').replace(/[{}<>|\s]+/g, ' ').trim().slice(0, n);
 
