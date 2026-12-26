@@ -18,7 +18,7 @@ It opens your programs, and it can click and type for you when you ask for it, w
 | Cut in | just talk while it is talking. "Stop" or "thanks" ends it |
 | Move it | pull it anywhere, press "Go somewhere", or say "go to the top left" |
 | Programs | "open Spotify", "switch to Word" |
-| Let it do something | "in this form, put Nora in the name field". Esc, the mouse or "hey Blob" stops it |
+| Let it do something | "in this form, put Nora in the name field". A click on him or "hey Blob" stops it |
 | Your screen | "help me with question 3", "where do I click?", or press "My screen". It goes and stands by the line |
 | Whiteboard | it draws when that helps; you can draw on it too, and ask about what you drew |
 | To-dos | "remind me to call Sam on Monday at 5", "what do I have today?", or To-dos in the menu |
@@ -239,7 +239,12 @@ with a question that is about things to do, and can't reach any account itself.
 **Opening a program.** `apps.js` compares what you said with the names in the Start menu and the windows that are open. Is it open,
 then that window comes to the front, otherwise it is started. Only what stands in the Start menu can be started.
 
-**Using your screen.** Three files, each with one job. `hands.ps1` is the hands: it can click, type and scroll, and decides nothing.
+**His own mouse.** `second.ps1` lists the buttons and fields of one window by name, and can press, fill in, scroll and drag there with
+messages to that window, so your mouse stays yours. `second.js` shows Claude that list with a picture of the window, gets one step back
+("press 12"), and looks up what number 12 really says before it decides whether that is allowed. `Pointer` in `windows.js` draws the blue
+arrow. If only a real mouse will do, he asks first, and then it goes as below.
+
+**Using your screen, with your mouse.** Three files, each with one job. `hands.ps1` is the hands: it can click, type and scroll, and decides nothing.
 `driver.js` is the head and the brakes. It takes a picture, asks a Claude without any tools for the one next step ("click Save, at 640,
 212"), checks in code whether that is allowed, lets the hands do it, and looks again: about two seconds a step, thirty at most.
 `main.js` shows it: the line around your screen, the bubble, the question when it needs a yes. The brakes are in code and not in the
@@ -255,6 +260,7 @@ Did the answer come after reading a page, a mail or a file, then it asks before 
 | `src/windows.js` | makes the windows and moves the blob |
 | `src/places.js`, `src/moves.js` | only sums: where things go, and how it gets there |
 | `src/brain.js`, `src/marks.js` | Claude: start, ask, listen, stop; and the marks in its answers |
+| `src/second.js`, `src/second.ps1`, `src/ui/pointer.*` | his own mouse, in one window |
 | `src/driver.js`, `src/hands.js`, `src/hands.ps1`, `src/apps.js` | using your screen, with its brakes; the mouse and keyboard; opening programs |
 | `src/point.js`, `src/ui/ink.html` | rings, lines and arrows on your screen |
 | `src/make.js` | hands something to make over to the Claude app |

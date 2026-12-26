@@ -24,7 +24,7 @@ const { Errand } = require('./errand');
 const { line } = require('./lines');
 const { signs } = require('./marks');
 const { onSheet, spotOf, Still } = require('./point'), { handOff, isOurs } = require('./make');
-const { Hands } = require('./hands'), { Apps, appOf } = require('./apps'), { Driver, useScreen } = require('./driver');
+const { Hands } = require('./hands'), { Apps, appOf } = require('./apps'), { Driver, useScreen } = require('./driver'), { Second, MINE } = require('./second');
 const { remote, sorry } = require('./remote'); const { tabOf } = require('./tabs'), { mailish, accountIn, mailStory, mailPage, mailWords, wantsMail } = require('./mail');
 const { Full } = require('./full');
 const { dayish, dayStory } = require('./day');
@@ -40,7 +40,7 @@ const { Crew, choice, wantsCrew, asksCrew, endsCrew, headline } = require('./cre
 const { nudge, plateOf, keep: keepHad } = require('./nudge');
 const { pageHtml, wordOf, fileName, pagesIn } = require('./page');
 const { word } = require('./word'), { Library, wish } = require('./library'), { Nearby, isPlaces, nearMe, whereAmI, placesStory, mapLink, tileUrl, phoneOf } = require('./nearby');
-const { Frame, Ink, Float, Panel, Menu, Words, Board, Large, SetUp, pick } = require('./windows');
+const { Frame, Pointer, Ink, Float, Panel, Menu, Words, Board, Large, SetUp, pick } = require('./windows');
 const { Setup } = require('./setup');
 const { BLOB_COLORS } = require('./ui/liquid');
 const places = require('./places');
@@ -637,18 +637,22 @@ async function toClaude(job) {
 
 // --- Your programs, and its hands -----------------------------------------------------------------------------
 // To a window that is open, or a program that isn't. false: there is nothing by that name, so it was a question after all.
-const hands = new Hands({ real: !TEST, log }), apps = new Apps({ hands }), frame = new Frame(); let driver = null;
+const hands = new Hands({ real: !TEST, log }), apps = new Apps({ hands }), frame = new Frame(), pointer = new Pointer(); let driver = null, two = null; // driver: the one of the two that works now
 async function toApp(name, spoken, { there } = {}) {
   const sure = there === undefined, r = await apps.open(name, { there }).catch((e) => (log(e), null)); if (!r) { if (sure) { does('sorry'); aside(say('noapp', tongue), spoken); } return false; }
   const on = !!spoken && voice.by !== 'key'; does('hop'); fx('pop'); telling = false; tellAll(); if (r.how === 'open') murmur(`${say('opening', tongue)} ${r.name}`); if (on && !sure) setTimeout(() => { if (!voice.on && !talking && !brain.busy) more(); }, 300); return true;
 }
-// Computer use: driver.js does the work and holds the brakes. Here is what you see and hear of it.
-async function drive(task, spoken, yours) { // yours: your own words, that didn't go past Claude first
+// Computer use: with his own mouse (second.js), or with yours when that is the only way, or when you say so (driver.js). They do the work and
+// hold the brakes. Here is what you see and hear of it.
+async function drive(task, spoken, yours, borrowed) { // yours: your own words, that didn't go past Claude first. borrowed: you said yes to that he takes your mouse, for this window
   if (!S.hands) return aside(say('nohands', tongue), spoken); if (driver.on || looking || brain.busy) return; const chat = brain.chat;
   if (yours) { chat.msgs.push({ role: 'user', text: task }); if (!chat.title) chat.title = task.slice(0, 60); }
-  menu.close(); if (board.open) board.close(); if (panel.open) await closePanel(); driver.spoken = !!spoken; const said = voice.by, busy = (line) => { looking = Date.now(); into = line; telling = true; tellAll(); }; driver.busy = busy; busy(tongue === 'fr' ? 'Je regarde ton écran' : 'Looking at your screen'); does('peek'); driver.esc(true); let r = null, bad = null;
+  const mine = !!borrowed || MINE.test(task); driver = mine ? two.yours : two.his; if (borrowed) await hands.ask({ do: 'focus', window: borrowed });
+  menu.close(); if (mine && board.open) board.close(); if (panel.open) await closePanel(); driver.spoken = !!spoken; const said = voice.by, busy = (line) => { looking = Date.now(); into = line; telling = true; tellAll(); }; driver.busy = busy; busy(mine ? (tongue === 'fr' ? 'Je regarde ton écran' : 'Looking at your screen') : tongue === 'fr' ? 'Je m’en occupe, continue' : 'On it. You can go on'); does('peek'); driver.esc(true); let r = null, bad = null;
   try { r = await driver.go(task, { model: S.model === 'best' ? 'opus' : 'sonnet' }); } catch (e) { bad = e; if (!e.stopped) log(e); }
-  frame.hide(); globalShortcut.unregister('Escape'); looking = false; into = ''; if (pending && pending.settle) drop(); voice.by = said; const text = bad ? bad.message : r.say;
+  frame.hide(); globalShortcut.unregister('Escape'); looking = false; into = ''; if (pending && pending.settle) drop(); voice.by = said;
+  if (r && r.borrow) { tellAll(); return offer({ text: 'Borrow your mouse and keyboard for this', detail: `${r.say}\nLeave the mouse alone until I’m done: moving it stops me.`, settle: (yes) => { if (yes) drive(`${task}\n(Part of it may be done already. What was left: ${r.say})`, spoken, false, r.window || 1); } }, !!spoken); }
+  const text = bad ? bad.message : r.say;
   brain.news.push(`On their screen you were asked to do this: “${task.slice(0, 400)}”. ${bad ? `It was stopped halfway: ${text}` : r.ok ? `That is done. You said: “${text}”` : `It did not get to the end. You said: “${text}”`}`);
   chat.msgs.push({ role: bad && !bad.stopped ? 'error' : 'claude', text }); store.keep(chat); does(r && r.ok ? 'joy' : bad && bad.stopped ? 'hop' : 'sorry'); fx(r && r.ok ? 'pop' : 'oops'); telling = !panel.open; unread = !panel.open && !spoken; tellAll();
   if (spoken && S.aloud !== 'off' && !(bad && bad.stopped)) { speaker.fresh(); talking = 'aside'; onward = voice.by !== 'key'; speaker.say(text); tellFloat(); } else voice.by = 'key';
@@ -661,12 +665,13 @@ async function sight(part, long) {
   const shot = await eye.look(d, own_(), part ? { x: part.x * d.size.width, y: part.y * d.size.height, width: part.w * d.size.width, height: part.h * d.size.height } : undefined, long);
   return { ...shot, at: (x, y) => ({ x: Math.round(o.x + Math.max(0, Math.min(1, x / shot.size.width)) * (real.width - 1)), y: Math.round(o.y + Math.max(0, Math.min(1, y / shot.size.height)) * (real.height - 1)) }) };
 }
-function makeDriver(run) {
-  return new Driver({ hands, run, see: sight, open: (name) => apps.open(name), tell: (line) => driver.busy(line),
+function makeDrivers(run) {
+  const both = { hands, run, tell: (line) => driver.busy(line),
+    confirm: (text, detail) => new Promise((yes) => { looking = false; into = ''; offer({ text, detail, settle: async (y) => { if (panel.open) await closePanel(); if (driver.on) driver.busy(tongue === 'fr' ? 'Un instant' : 'One moment'); yes(y); } }, driver.spoken); }) };
+  return { his: new Second({ ...both, point: pointer, window: (name) => apps.quiet(name) }), yours: new Driver({ ...both, see: sight, open: (name) => apps.open(name),
     cursor: () => { const c = screen.dipToScreenPoint(screen.getCursorScreenPoint()); return [c.x, c.y]; },
     apart: (on) => { for (const w of [float.win, panel.win, board.win]) if (w && !w.isDestroyed()) w.setIgnoreMouseEvents(on); },
-    esc: (on) => { if (!on) globalShortcut.unregister('Escape'); else if (!globalShortcut.isRegistered('Escape')) globalShortcut.register('Escape', () => driver.stop()); },
-    confirm: (text, detail) => new Promise((yes) => { looking = false; into = ''; offer({ text, detail, settle: async (y) => { if (panel.open) await closePanel(); if (driver.on) driver.busy(tongue === 'fr' ? 'Un instant' : 'One moment'); yes(y); } }, driver.spoken); }) });
+    esc: (on) => { if (!on) globalShortcut.unregister('Escape'); else if (!globalShortcut.isRegistered('Escape')) globalShortcut.register('Escape', () => driver.stop()); } }) };
 }
 
 // --- Its voice -----------------------------------------------------------------------------------------------
@@ -1087,7 +1092,7 @@ app.whenReady().then(async () => {
   brain = new Brain({ settings: () => S, friends: () => friends, notes, timers: left, accounts: () => (S.accounts && reach ? reach.all : []), tell: (w, x) => told(w, x) });
   had = keepHad(store.read('suggested.json')); crew = new Crew({ store, program: TEST && !process.env.REAL ? () => { throw new Error('a test'); } : program, settings: () => S, look: (n, what) => reach.look(n, what), called: (n) => (reach && reach.called(n)) || n, tabs: openTabs, make: makePage, tell: crewTold });
   reach = new Reach({ store, program: TEST && !process.env.REAL ? () => { throw new Error('a test'); } : program, planOnly: () => S.plan }); const yours = () => (TEST ? Object.fromEntries((process.env.BLOB_FILES ? ['Desktop', 'Documents', 'Downloads'] : []).map((n) => [n, path.join(process.env.BLOB_FILES, n)])) : Object.fromEntries(['desktop', 'documents', 'downloads', 'pictures', 'music', 'videos'].map((n) => { try { return [n[0].toUpperCase() + n.slice(1), app.getPath(n)]; } catch { return null; } }).filter(Boolean)));
-  driver = makeDriver((o) => reach.run(o));
+  two = makeDrivers((o) => reach.run(o)); driver = two.his;
   files = new Files({ places: yours, talk: (o) => reach.run(o), store, bin: (p) => { if (TEST) throw new Error('a test'); return shell.trashItem(p); }, open: (p) => (TEST ? '' : shell.openPath(p)) }); if (!TEST && S.accounts) setTimeout(() => reach.learn().catch(() => {}), 25000);
   ears = new Ears({ settings: () => S, tell: heard, log });
   setup = new Setup({ program, plan: () => S.plan, tell: toldSetup, ...(TEST ? { start: () => { throw new Error('a test installs nothing'); } } : null) });
@@ -1118,7 +1123,7 @@ app.whenReady().then(async () => {
   if (!TEST) {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'blob.ico')));
     tray.setToolTip('Blob'); tray.on('click', toggle); tray.on('right-click', () => showMenu({ at: screen.getCursorScreenPoint() }));
-  } else if (process.env.BLOB_SCENE) require(process.env.BLOB_SCENE)({ setUp, openSetup, getSetup: () => setup, offer, hands, apps, frame, ink, watching, see: (b) => { seenOn = { pic: { width: 1000, height: 1000 }, ...b }; }, getDriver: () => driver, sight, large, library, nearby, getReach: () => reach, getFiles: () => files, getCrew: () => crew, words, bubbles: () => { telling = true; tellWords(); }, app, store, S, float, panel, menu, words, board, act, marks, openBoard, ask, speakUp, startTalk, goTo, pointAt, brain, ears, speaker, clock, tasks, voice, FROM, ring, roam, heard, full, state: () => ({ talking, asleep, looking, by: voice.by, inside, hidden, diving, held: !!hold, free: free() }), tells: () => { telling = true; }, openPanel, news, tellNews, picked, rows, closePanel, showMenu, changed, tellAll, screen, BrowserWindow });
+  } else if (process.env.BLOB_SCENE) require(process.env.BLOB_SCENE)({ setUp, openSetup, getSetup: () => setup, offer, hands, apps, frame, ink, watching, see: (b) => { seenOn = { pic: { width: 1000, height: 1000 }, ...b }; }, getDriver: (yours) => (yours ? two.yours : two.his), pointer, sight, large, library, nearby, getReach: () => reach, getFiles: () => files, getCrew: () => crew, words, bubbles: () => { telling = true; tellWords(); }, app, store, S, float, panel, menu, words, board, act, marks, openBoard, ask, speakUp, startTalk, goTo, pointAt, brain, ears, speaker, clock, tasks, voice, FROM, ring, roam, heard, full, state: () => ({ talking, asleep, looking, by: voice.by, inside, hidden, diving, held: !!hold, free: free() }), tells: () => { telling = true; }, openPanel, news, tellNews, picked, rows, closePanel, showMenu, changed, tellAll, screen, BrowserWindow });
 });
 app.on('window-all-closed', () => {}); // it stays in the tray
 let sent = false; app.on('before-quit', (e) => { if (crew) crew.end(); if (sent || !tasks || !tasks.going.size) return; e.preventDefault(); sent = true; Promise.race([tasks.flush(), wait(3000)]).finally(() => app.quit()); });

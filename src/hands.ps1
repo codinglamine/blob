@@ -73,6 +73,10 @@ public static class H {
 }
 '@
 [H]::Sharp()
+# His own hands (second.ps1), only when they are asked for. When a program comes to the front because of them, you get your window back.
+$own = $false
+function Use-Own { if (-not $script:own) { Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing; . (Join-Path $PSScriptRoot 'second.ps1'); [H]::Sharp(); $script:own = $true } }
+function Step-Own($o, [scriptblock]$do) { if ([Own]::Asleep($o.window)) { throw 'asleep' }; $r.lost = [Own]::Front($o.window, [Action]$do) }
 # Is the place where the keyboard writes a password box? Then nothing is typed there.
 function Test-Secret { try { Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; return [bool][Windows.Automation.AutomationElement]::FocusedElement.Current.IsPassword } catch { return $false } }
 while ($null -ne ($line = $in.ReadLine())) {
@@ -90,9 +94,18 @@ while ($null -ne ($line = $in.ReadLine())) {
       'wheel' { [H]::Wheel($o.x, $o.y, $o.by) }
       'type' { [H]::Type([string]$o.text) }
       'press' { [H]::Press([uint16[]]@($o.keys)) }
+      'own-look' { Use-Own; if (-not [Own]::Wake($o.window)) { throw 'gone' }; $r.shot = [Own]::Look($o.window, $o.long); $r.things = @([Own]::List($o.window, 180)); $r.win = @([H]::All() | Where-Object { $_.id -eq $o.window })[0]; $r.front = [H]::Front(); $r.asleep = [Own]::Asleep($o.window) }
+      'own-seen' { Use-Own; $p = [Own]::Spot($o.window, $o.x, $o.y, $o.w, $o.h); $r.x = $p[0]; $r.y = $p[1]; $r.seen = [Own]::Seen($p[0], $p[1], $o.window) }
+      'own-press' { Use-Own; Step-Own $o { $r.how = [Own]::Press($o.n, [bool]$o.open) } }
+      'own-write' { Use-Own; Step-Own $o { $r.how = [Own]::Write($o.n, [string]$o.text, [bool]$o.add) } }
+      'own-choose' { Use-Own; Step-Own $o { $r.how = [Own]::Choose($o.n, [string]$o.text) } }
+      'own-tap' { Use-Own; Step-Own $o { $p = [Own]::Spot($o.window, $o.x, $o.y, $o.w, $o.h); [Own]::Tap($p[0], $p[1], [Math]::Max(1, [int]$o.count)) } }
+      'own-roll' { Use-Own; Step-Own $o { $p = [Own]::Spot($o.window, $o.x, $o.y, $o.w, $o.h); [Own]::Roll($p[0], $p[1], $o.by) } }
+      'own-drag' { Use-Own; Step-Own $o { $p = [Own]::Spot($o.window, $o.x, $o.y, $o.w, $o.h); $q = [Own]::Spot($o.window, $o.x2, $o.y2, $o.w, $o.h); [Own]::Drag($p[0], $p[1], $q[0], $q[1]) } }
+      'own-key' { Use-Own; Step-Own $o { [Own]::Key([uint16]$o.key) } }
       default { throw 'unknown' }
     }
     if ($o.do -in 'click', 'move', 'drag', 'wheel', 'type', 'press') { $c = [H]::Cursor(); $r.cursor = @($c.x, $c.y) }
-  } catch { $r.error = $_.Exception.Message }
+  } catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; $r.error = $e.Message }
   $out.WriteLine(($r | ConvertTo-Json -Compress -Depth 4))
 }

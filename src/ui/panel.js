@@ -115,7 +115,7 @@ let clock = 0;
 const tellTime = () => { const s = Math.floor((Date.now() - state.since) / 1000); $('time').textContent = state.busy && s > 3 ? `${s} s` : ''; };
 
 function drawChat() {
-  const { msgs, id } = state.chat, asked = msgs.length > 0;
+  const { id } = state.chat, msgs = state.chat.msgs.filter((m) => m.cards || typeof m.text === 'string'), asked = msgs.length > 0; // a card that lost what was on it would keep everything after it from you
   if (id !== shownChat || msgs.length < drawn) { log.textContent = ''; drawn = 0; log.classList.toggle('quiet', id !== shownChat && asked && !state.busy); shownChat = id; follow = true; }
   const live = log.querySelector('.live');
   if (live && (msgs.length > drawn || !state.draft)) { live.remove(); if (msgs[drawn] && msgs[drawn].role === 'claude') log.classList.add('swap'); }

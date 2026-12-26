@@ -11,8 +11,8 @@ you talk about it. He thinks with Claude, through your own Claude Code.
 Ask where something is, and he draws a ring round it on your screen. Ask for slides, a document, a design or a 3D model, and he writes
 out the request and opens Claude with it: you press Enter there, and Claude makes it.
 
-He opens your programs, and he can click and type for you when you ask for it. A line around your screen shows that he is busy, Esc
-stops him, and he asks before he sends or deletes anything. He never pays and never fills in a password. You can turn this off.
+He opens your programs, and he can click, type and drag for you when you ask for it, with a blue mouse of his own. Yours stays free.
+Click him to stop. If only a real mouse will do, he asks to borrow yours. He asks before he sends or deletes anything. He never pays and never fills in a password. You can turn this off.
 
 ## What you need
 

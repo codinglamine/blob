@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Blob</title>
+<style>
+  /* Blob's own mouse pointer (second.js). The tip is in the middle of the window, for the ring that comes when he presses. */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  svg { position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -2px 0 0 -2px; overflow: visible; transform-origin: 2px 2px; opacity: 0; transform: scale(0.7); transition: opacity 160ms ease-out, transform 160ms ease-out; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.28)); }
+  .on svg { opacity: 1; transform: none; } .on.down svg { transform: scale(0.84); transition-duration: 70ms; }
+  path { fill: #2f7bff; stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; }
+  i { position: fixed; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px; box-sizing: border-box; border: 2.5px solid #2f7bff; border-radius: 50%; opacity: 0; }
+  .ring i { animation: ring 420ms cubic-bezier(0.2, 0.7, 0.3, 1); } @keyframes ring { from { opacity: 0.9; transform: scale(0.2); } to { opacity: 0; transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { svg { transition: none; transform: none; } .ring i { animation-duration: 1ms; } }
+</style>
+</head>
+<body><i></i><svg viewBox="0 0 26 26"><path d="M2.6 4.7C2.1 3.3 3.3 2.1 4.7 2.6L20.6 8.4C22.2 9 22.2 11.2 20.6 11.8L14.3 14.3L11.8 20.6C11.2 22.2 9 22.2 8.4 20.6Z"/></svg>
+<script src="pointer.js"></script></body>
+</html>

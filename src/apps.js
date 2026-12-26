@@ -26,6 +26,11 @@ class Apps {
   async all(now) { if (this.list.length && !now && Date.now() - this.at < 30 * 60000) return this.list; const r = await this.hands.ask({ do: 'apps' }, 15000); if (r && Array.isArray(r.apps)) { this.list = r.apps.filter((a) => a && a.name && a.id && !/^https?:|[\r\n"]/i.test(a.id) && !NOT.test(a.name)); this.at = Date.now(); } return this.list; }
   async windows() { const r = await this.hands.ask({ do: 'windows' }); return r && Array.isArray(r.windows) ? r.windows.filter((w) => !/^blob$/i.test(w.exe)) : []; }
   window(list, said, least = 60) { const s = ALSO[plain(said)] || plain(said), exe = tight(EXE[s] || s); return best(list, (w) => { const parts = String(w.title).split(/\s+[-–—|]\s+/); return Math.max(tight(w.exe) === exe ? 95 : 0, fit(parts[parts.length - 1], s), fit(parts[0], s) - 1, s.length > 3 && plain(w.title).includes(s) ? 61 : 0); }, least); }
+  // For his own mouse (second.js): the window of a program, wherever it is. Started when it isn't open, and then you get your own window back.
+  async quiet(said) {
+    const app = best(await this.all(), (a) => fit(a.name, said)), look = (list) => (app && fit(app.name, said) > 85 ? this.window(list, app.name, 95) : this.window(list, said) || (app && this.window(list, app.name))), had = await this.windows(), w = look(had); if (w) return w; if (!app) return null;
+    const mine = await this.hands.ask({ do: 'front' }); this.start(app.id); for (let i = 0; i < 20; i++) { await new Promise((y) => setTimeout(y, 500)); const list = await this.windows(), fresh = list.filter((x) => !had.some((h) => h.id === x.id)), it = look(fresh) || (i > 6 && fresh[0]); if (it) { if (mine && mine.front) await this.hands.ask({ do: 'focus', window: mine.front.id }); return it; } } return null;
+  }
   // 'there': a window came to the front. 'open': it was started. Null: nothing by that name.
   async open(said, { there = false } = {}) {
     const [apps, windows] = await Promise.all([this.all(), this.windows()]), app = best(apps, (a) => fit(a.name, said)) || (there ? null : best(await this.all(Date.now() - this.at > 60000), (a) => fit(a.name, said)));

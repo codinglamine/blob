@@ -35,6 +35,29 @@ class Frame {
   hide() { const w = this.win; this.on = false; if (!w || w.isDestroyed()) return; w.tell('frame', { on: false, color: '', dark: false }); setTimeout(() => { if (!this.on && !w.isDestroyed()) { w.destroy(); this.win = null; } }, 220); }
 }
 
+// --- His own mouse pointer (second.js) -------------------------------------------------------------------------
+// It floats beside yours, goes to what he presses, and comes back. A window of 80 dots that you click right through, there only while he works.
+const POINTER = 80, BESIDE = { x: 24, y: 22 };
+class Pointer {
+  show() {
+    if (!this.win || this.win.isDestroyed()) { this.win = make('pointer.html', { width: POINTER, height: POINTER, focusable: false }); this.win.setIgnoreMouseEvents(true); }
+    const w = this.win, m = this.beside(); this.on = true; this.at = m; this.stay = 0; this.trip = null; this.t = Date.now(); clearTimeout(this.end); clearInterval(this.beat);
+    w.ready.then(() => { if (!this.on || w.isDestroyed()) return; this.put(); w.showInactive(); w.tell('pointer', { on: true }); clearInterval(this.beat); this.beat = setInterval(() => this.move(), 16); });
+  }
+  beside() { const c = screen.getCursorScreenPoint(); return { x: c.x + BESIDE.x, y: c.y + BESIDE.y }; }
+  put() { const x = Math.round(this.at.x - POINTER / 2), y = Math.round(this.at.y - POINTER / 2); if (this.win.isDestroyed() || (x === this.x && y === this.y)) return; this.x = x; this.y = y; this.win.setBounds({ x, y, width: POINTER, height: POINTER }); }
+  move() {
+    const now = Date.now(), dt = Math.min(0.05, (now - this.t) / 1000), g = this.trip; this.t = now;
+    if (g) { const p = Math.min(1, (now - g.t0) / g.ms), e = p < 0.5 ? 4 * p * p * p : 1 - (2 - 2 * p) ** 3 / 2, up = Math.sin(Math.PI * e) * Math.min(46, g.far * 0.1); this.at = { x: g.from.x + (g.to.x - g.from.x) * e, y: g.from.y + (g.to.y - g.from.y) * e - up }; if (p === 1) { this.trip = null; this.stay = now + 900; g.there(); } }
+    else if (now > this.stay) { const m = this.beside(), k = 1 - Math.exp(-dt * 11); this.at = { x: this.at.x + (m.x - this.at.x) * k, y: this.at.y + (m.y - this.at.y) * k }; } // back beside yours, a little behind it
+    this.put();
+  }
+  // To a place in real dots of the screen. Gives a promise that he is there.
+  to(x, y) { if (!this.on) return Promise.resolve(); if (this.trip) this.trip.there(); const p = screen.screenToDipPoint({ x, y }), from = { ...this.at }, far = Math.hypot(p.x - from.x, p.y - from.y); return new Promise((there) => { this.trip = { from, to: p, far, t0: Date.now(), ms: Math.min(520, 200 + far * 0.35), there }; setTimeout(there, 700); }); }
+  press() { if (this.on && !this.win.isDestroyed()) { this.stay = Math.max(this.stay, Date.now() + (this.stay > Date.now() ? 600 : 0)); this.win.tell('pointer', { press: true }); } }
+  hide() { const w = this.win; this.on = false; if (this.trip) this.trip.there(); this.trip = null; if (!w || w.isDestroyed()) return; w.tell('pointer', { on: false }); this.end = setTimeout(() => { clearInterval(this.beat); if (!w.isDestroyed()) w.destroy(); this.win = null; }, 220); }
+}
+
 // --- What it draws on your screen, over the real thing (point.js) --------------------------------------------
 class Ink {
   // pic: the picture Claude looked at. seen: which screen that is, so that the drawing can follow the page (ui/ink.js)
@@ -313,4 +336,4 @@ function pick(display, spot) {
   });
 }
 
-module.exports = { Frame, Ink, Float, Panel, Menu, Words, Board, Large, SetUp, pick, BLOB, PANEL, AIR };
+module.exports = { Frame, Pointer, Ink, Float, Panel, Menu, Words, Board, Large, SetUp, pick, BLOB, PANEL, AIR };

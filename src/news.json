@@ -1,4 +1,16 @@
 [
+  { "v": "1.20.1", "day": "2026-12-26", "title": "His mouse can drag", "wear": "none", "new": [
+    "He moves things on a slide or a board with his own blue mouse now. Before, he had to borrow yours for that."
+  ] },
+  { "v": "1.20.0", "day": "2026-12-26", "title": "He has his own mouse", "wear": "none", "new": [
+    "Ask him to do something in a program, and a small blue pointer does it. Your own mouse and keyboard stay yours, so you can go on.",
+    "He works in one window, also when yours lies over it. A web page needs a corner showing, or it sleeps and he waits.",
+    "Some things only listen to a real mouse. Then he asks first if he may borrow yours."
+  ] },
+  { "v": "1.19.1", "day": "2026-12-26", "title": "What you type is there again", "wear": "none", "new": [
+    "A card from an older version could stop the chat, so what you typed under it didn’t show. It does now.",
+    "All six voices fit in Settings, and the white pill has the same corners as the box around it."
+  ] },
   { "v": "1.19.0", "day": "2026-12-26", "title": "He hears you every time", "wear": "headset", "new": [
     "He hears “hey Blob” better in a noisy room. In a test with computer voices and a fan on, he caught 109 of 112 calls. It was 85.",
     "He is always ready now. That takes about 0.9 GB of memory, and the switch for it is in Settings.",
