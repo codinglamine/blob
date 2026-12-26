@@ -88,7 +88,7 @@ function settingsPage(box, send) {
   choose('who', 'Its voice', { michael: 'Michael', george: 'George', paul: 'Paul', eve: 'Eve', jane: 'Jane', vera: 'Vera' }, null, true);
   { const row = choose('french', 'His voice in French', { own: 'Its own', windows: 'Windows' }, { own: 'The same person as in English. Heavy: it takes over a gigabyte of memory while you talk.', windows: 'Light, and there at once, but another voice.' }, true); update.push(() => { row.style.display = state && state.friends && state.friends.french ? '' : 'none'; }); }
   toggle('sounds', 'Small sounds', 'A drop when he listens and when he got you, and soft bubbles while he thinks about what you said.');
-  toggle('hey', 'Listen for “hey Blob”', 'Always ready. Keeps the microphone open, with only a tiny listener awake. What he hears stays on this PC.');
+  toggle('hey', 'Listen for “hey Blob”', 'Always ready, with the microphone open. It takes about 0.9 GB of memory all day. What he hears stays on this PC.');
   toggle('goOn', 'Keep the conversation going', 'He listens again after every answer, so you can just reply. Say “stop” or “thanks” to end it.');
 
   title('Shortcuts');

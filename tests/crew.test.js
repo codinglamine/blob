@@ -1,6 +1,6 @@
 // Helpers and what it suggests by itself: the marks, what you say to the cards, and when it keeps quiet.
 const test = require('node:test'), assert = require('node:assert'), { EventEmitter } = require('events');
-const { Crew, helpersIn, couldIn, nextIn, choice, wantsCrew, endsCrew, headline } = require('../src/crew'), { nudge, plateOf, keep } = require('../src/nudge'), { clean } = require('../src/marks');
+const { Crew, helpersIn, couldIn, nextIn, choice, wantsCrew, endsCrew, asksCrew, headline } = require('../src/crew'), { nudge, plateOf, keep } = require('../src/nudge'), { clean } = require('../src/marks');
 const store = () => { const all = {}; return { read: (n) => all[n], write: (n, v) => { all[n] = JSON.parse(JSON.stringify(v)); } }; };
 function pretend(more = {}) { // a Claude that says what the test says
   const ps = [], told = [], crew = new Crew({ store: store(), program: () => 'claude', tell: (h, w) => told.push([h.name, w]), look: async (n, what) => `${n}: ${what}`, start: (p, args) => { const q = new EventEmitter(); Object.assign(q, { args, wrote: [], stdout: new EventEmitter(), stderr: new EventEmitter(), kill() { q.dead = true; }, stdin: Object.assign(new EventEmitter(), { write: (t) => q.wrote.push(JSON.parse(t).message.content[0].text), end() {} }) }); q.stdout.setEncoding = q.stderr.setEncoding = () => {}; q.say = (m) => q.stdout.emit('data', JSON.stringify(m) + '\n'); ps.push(q); return q; }, ...more });
@@ -36,4 +36,9 @@ test('what it suggests, and when it doesn’t', () => {
   const late = [{ id: 7, title: 'Return the books', day: '2026-12-26' }], b = nudge({ now, tasks: late }); assert.match(b.text, /Return the books.*Saturday/); assert.strictEqual(nudge({ now, tasks: late, had: { other: +now - 20 * 60000 } }), null, 'not twice within three quarters of an hour'); assert.strictEqual(nudge({ now: new Date(2026, 11, 28, 23, 0), tasks: late }), null);
   const brief = { day: '2026-12-28', items: [{ in: 'offers', title: 'Reply to Nora', note: 'About Saturday' }, { in: 'offers', title: 'x', done: true }, { in: 'today', title: 'y' }] }, m = new Date(2026, 11, 28, 9, 0); assert.match(nudge({ now: m, brief }).text, /one thing I can take off/); assert.strictEqual(nudge({ now: m, brief: { ...brief, day: '2026-12-27' } }), null);
   assert.deepStrictEqual(plateOf(brief, ['Gmail']).map((c) => [c.name, c.from]), [['Reply to Nora', ['Gmail']]]); assert.deepStrictEqual(Object.keys(keep({ old: +now - 9 * 864e5, new: +now }, +now)), ['new']);
+});
+
+test('did you ask for an agent yourself?', () => {
+  for (const t of ['get an agent to look at the competitors of this exact website', 'Send somebody to find me microphones', 'compare these in the background', 'envoie un agent chercher ça', 'fais-le en arrière-plan']) assert.ok(asksCrew(t), t);
+  for (const t of ['What does this page say?', 'compare these three', 'qu’est-ce que ça veut dire ?']) assert.ok(!asksCrew(t), t);
 });

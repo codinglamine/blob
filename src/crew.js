@@ -45,6 +45,9 @@ function choice(text, n) {
 const wantsCrew = (t) => /^\W*(?:(?:hey|ok|okay)\W+)?(?:blob\W+)?(?:(?:can|could) you )?(?:show(?: me)?|open|see|how are|what are|where are)\s+(?:your|the|my|all)?\s*(?:helpers?|agents?)(?:\s+(?:doing|up to|at|going|now|getting on))*\W*$/i.test(t) || /^\W*(?:montre|ouvre|que font|ou en sont)(?:-moi)? (?:tes|les|mes) (?:aides|agents|assistants)\W*$/.test(bare(t));
 const endsCrew = (t) => /^\W*(?:blob\W+)?(?:stop|cancel|end)\s+(?:all\s+)?(?:(?:of\s+)?(?:your|the|my)\s+)?(?:helpers?|agents?)\W*$/i.test(t) || /^\W*(?:arrete|stoppe) (?:tes|les|mes) (?:aides|agents|assistants)\W*$/.test(bare(t));
 
+// Did you ask for an agent in your own words? Then it goes, also when Blob has read a page or your screen for it.
+const asksCrew = (t) => /\b(?:agents?|helpers?)\b|\bin the background\b|\bmeanwhile\b|\bsend (?:somebody|someone)\b|\ben arriere[ -]plan\b|\bpendant ce temps\b|\benvoie quelqu/.test(bare(t));
+
 const plain = (t) => String(t || '').replace(/\{\{[^{}]*\}\}/g, '').replace(/\n{3,}/g, '\n\n').trim(), host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'a page'; } };
 const on = (h) => h.state === 'works' || h.state === 'waits';
 
@@ -112,4 +115,4 @@ class Crew {
   short() { return this.list.filter((h) => on(h) || Date.now() - h.ended < 20000).slice(0, 6).map((h) => ({ id: h.id, name: h.name, state: h.state, now: h.state === 'waits' ? 'Waits for its turn' : h.now, did: (h.steps || []).slice(-3).map((s) => String(s.t).slice(0, 60)), at: h.at, of: h.plan.length, since: h.begun || h.since })); }
 }
 const headline = (text) => { const l = String(text || '').split('\n').map((x) => x.replace(/^[#>*\-\s]+/, '').replace(/\*\*|__|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim()).find(Boolean) || ''; return l.length > 150 ? l.slice(0, 150).replace(/\s+\S*$/, '') + ' …' : l; };
-module.exports = { Crew, helpersIn, couldIn, nextIn, choice, wantsCrew, endsCrew, headline };
+module.exports = { Crew, helpersIn, couldIn, nextIn, choice, wantsCrew, endsCrew, asksCrew, headline };

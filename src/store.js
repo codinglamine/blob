@@ -66,6 +66,7 @@ class Store {
     for (const [name, [start, good]] of Object.entries(RULES)) this.settings[name] = name in was && good(was[name]) ? was[name] : start;
     const chats = this.read('chats.json');
     this.chats = (Array.isArray(chats) ? chats : []).filter((c) => c && c.id && Array.isArray(c.msgs) && c.msgs.length);
+    for (const c of this.chats) c.msgs = c.msgs.filter((m) => m && (typeof m.text === 'string' || (m.role === 'plate' && Array.isArray(m.cards)))); // until 1.19.0 cards were kept without what was on them
   }
   read(name) { try { return JSON.parse(fs.readFileSync(path.join(this.dir, name), 'utf8')); } catch { return null; } }
   // Written beside it first and then put in its place, so a power cut can't leave half a file.
@@ -83,7 +84,7 @@ class Store {
   // A chat goes to the top when something is said in it. A picture is remembered as a word, not as a picture.
   keep(chat) {
     if (!chat.msgs.some((m) => m.role === 'user')) return;
-    const plain = { id: chat.id, title: chat.title, at: Date.now(), msgs: chat.msgs.map(({ role, text, by, board, seen, files, hint, piece }) => ({ role, text, ...(by ? { by } : null), ...(board ? { board } : null), ...(seen ? { seen: true } : null), ...(files ? { files } : null), ...(hint ? { hint } : null), ...(piece ? { piece } : null) })) };
+    const plain = { id: chat.id, title: chat.title, at: Date.now(), msgs: chat.msgs.map(({ role, text, by, board, seen, files, hint, piece, id, how, cards }) => ({ role, ...(role === 'plate' ? { id, how: how || 'no', cards } : { text }), ...(by ? { by } : null), ...(board ? { board } : null), ...(seen ? { seen: true } : null), ...(files ? { files } : null), ...(hint ? { hint } : null), ...(piece ? { piece } : null) })) };
     this.chats = [plain, ...this.chats.filter((c) => c.id !== chat.id)].slice(0, KEEP);
     this.write('chats.json', this.chats);
   }

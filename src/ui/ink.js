@@ -48,8 +48,9 @@ async function watch() {
   if (looking || !pic || !pic.source) return; looking = true;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: pic.source, maxWidth: Math.max(pic.w, innerWidth), maxHeight: Math.max(pic.h, innerHeight), maxFrameRate: 30 } } });
-    if (!looking) { stream.getTracks().forEach((t) => t.stop()); return; } const v = document.createElement('video'); v.muted = true; v.srcObject = stream; eye = { stream, v }; await v.play(); let last = 0;
-    const next = () => { if (!eye || eye.v !== v) return; const now = performance.now(); if (now - last > 28) { last = now; for (const o of all) follow(o, v); tell(); } v.requestVideoFrameCallback(next); }; v.requestVideoFrameCallback(next);
+    if (!looking) { stream.getTracks().forEach((t) => t.stop()); return; } const v = document.createElement('video'); v.muted = true; v.srcObject = stream; eye = { stream, v }; await v.play(); let last = 0, whole = 0, gap = 28;
+    // A page moves as one: as long as the first drawing lies still, the others are only looked at twice a second. And it never works more than a third of the time.
+    const next = () => { if (!eye || eye.v !== v) return; const now = performance.now(); if (now - last > gap) { last = now; const [one, ...more] = all, was = one && one.by; if (one) follow(one, v); if (!one || !one.sure || one.by !== was || now - whole > 500) { whole = now; for (const o of more) follow(o, v); } tell(); gap = Math.max(28, (performance.now() - now) * 3); } v.requestVideoFrameCallback(next); }; v.requestVideoFrameCallback(next);
   } catch (e) { looking = false; app.send('ink-blind', String(e.message || e).slice(0, 120)); }
 }
 function follow(o, v) {

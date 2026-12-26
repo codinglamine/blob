@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { EventEmitter } = require('events');
-const { Reach, reads, changes, reachesIn, doesIn, keepFile } = require('../src/reach');
+const { Reach, reads, changes, reachesIn, doesIn, keepFile, wantsFile, SHOWS } = require('../src/reach');
 const { mailish, accountIn, mailRows, mailStory, mailPage, mailWords, wantsMail } = require('../src/mail'), fs = require('fs'), os = require('os'), path = require('path');
 const { limitOf } = require('../src/limit');
 const { scrap, YES, NO, SEND: SENDIT } = require('../src/turns');
@@ -35,7 +35,7 @@ test('writing: first only what it will be, then exactly that', async () => {
   const input = { pages: [{ properties: { title: 'Acids' }, content: 'pH below 7' }] };
   const [r, runs] = reach((run, n) => (n === 1 ? [use(PAGE, { ...input, user_intent: 'x' }), stop] : run.let ? [back('made https://www.notion.so/abc')] : [use(PAGE, { pages: [] }), may(PAGE)]));
   const p = await r.plan('Notion', 'a page'); assert.equal(p.text, 'Make a page in Notion'); assert.equal(p.detail, 'Acids\npH below 7'); assert.ok(runs[0].killed); assert.doesNotMatch(after(runs[0].args, '--allowedTools'), /create/); assert.doesNotMatch(after(runs[0].args, '--allowedTools'), /delete/); assert.ok(!runs[0].args.includes('stdio'));
-  assert.deepEqual(await r.carry(p), { link: 'https://www.notion.so/abc', saved: [] }); assert.equal(after(runs[1].args, '--allowedTools'), 'ToolSearch'); assert.deepEqual(runs[1].let, { behavior: 'allow', updatedInput: input }); // it wrote something else: what you agreed to went through
+  assert.deepEqual(await r.carry(p), { link: 'https://www.notion.so/abc', saved: [], paths: [] }); assert.equal(after(runs[1].args, '--allowedTools'), 'ToolSearch'); assert.deepEqual(runs[1].let, { behavior: 'allow', updatedInput: input }); // it wrote something else: what you agreed to went through
   const [other, o] = reach((run) => (run.let ? [{ type: 'result', result: 'no' }] : [use('mcp__claude_ai_Notion__notion-delete-pages', {}), may('mcp__claude_ai_Notion__notion-delete-pages')])); await assert.rejects(other.carry(p), /didn’t get to/); assert.equal(o[0].let.behavior, 'deny');
   let asked = 0; const [twice, t] = reach((run) => (run.let ? (asked++ ? [back('made')] : [use(PAGE, input, 'b'), may(PAGE, 'b')]) : [use(PAGE, input), may(PAGE)])); await twice.carry(p); assert.equal(t[0].let.behavior, 'deny'); // only once
 });
@@ -57,7 +57,7 @@ test('deleting: it says which one, by the name the account gives it, and never a
   const gone = (id, u) => use(CAL + 'delete_event', { eventId: id }, u), seen = [use(CAL + 'list_events', {}, 'l', 'm0'), back(GYM, false, 'l')];
   const [r, runs] = reach((run, n) => (n === 1 ? [...seen, gone('_64ab_20261225T213000Z', 'a'), gone('_64ab_20261226T213000Z', 'b'), stop] : run.asked === undefined ? (run.asked = 0, [gone('x', 'p'), { ...may(CAL + 'delete_event', 'p') }]) : run.asked++ === 0 ? [back('gone', false, 'p'), gone('x', 'q'), may(CAL + 'delete_event', 'q')] : [back('gone', false, 'q')]));
   const p = await r.plan('Google Calendar', 'no evening workouts on the 25th and 26th'); assert.equal(p.word, 'delete'); assert.equal(p.text, 'Delete this from your calendar: 2 things'); assert.match(p.detail, /^Workout, Friday 25 December at 21:30, only that day\nWorkout, Saturday 26 December at 21:30, only that day$/); assert.equal(p.calls.length, 2);
-  assert.deepEqual(await r.carry(p), { link: '', saved: [] }); assert.deepEqual(runs[1].let.updatedInput, { eventId: '_64ab_20261226T213000Z' }); // each of the two once, in order
+  assert.deepEqual(await r.carry(p), { link: '', saved: [], paths: [] }); assert.deepEqual(runs[1].let.updatedInput, { eventId: '_64ab_20261226T213000Z' }); // each of the two once, in order
   const [all] = reach(() => [...seen, gone('_64ab'), stop]); assert.match((await all.plan('Google Calendar', 'x')).detail, /the whole series, past days too/);
   const [blind] = reach(() => [gone('zzz'), stop]); await assert.rejects(blind.plan('Google Calendar', 'x'), /left it alone/);
   const [half] = reach((run) => (run.asked === undefined ? (run.asked = 0, [gone('x', 'p'), may(CAL + 'delete_event', 'p')]) : run.asked++ === 0 ? [back('no', true, 'p'), gone('x', 'q'), may(CAL + 'delete_event', 'q')] : [back('ok', false, 'q')])); await assert.rejects(half.carry(p), /1 of 2/);
@@ -91,6 +91,18 @@ test('a file out of a mail: into Downloads, beside what is there, never a progra
   assert.ok(!reads('download_gmail_attachment') && changes('download_gmail_attachment') && !changes('download_assets')); known.on.Gmail.push('download_gmail_attachment', 'get_message');
   const DL = 'mcp__claude_ai_Gmail__download_gmail_attachment', ask = (filename) => reach(() => [use('mcp__claude_ai_Gmail__get_message', { messageId: 'm9' }), back(JSON.stringify({ id: 'm9', subject: 'Livret', sender: 'theo@school.example' })), use(DL, { messageId: 'm9', filename, mimeType: 'application/pdf' }, 'b', 'm2'), stop])[0].plan('Gmail', 'save it');
   const p = await ask('livret.pdf'); assert.equal(p.text, 'Save this file in your Downloads'); assert.match(p.detail, /Livret/); assert.match(p.detail, /livret\.pdf/); assert.doesNotMatch(p.detail, /m9|application/); assert.equal(p.word, undefined); await assert.rejects(ask('setup.exe'), /program/);
+});
+test('a file that is too big: he says how big, and gives the mail itself', async () => {
+  known.on.Gmail = [...new Set([...known.on.Gmail, 'download_gmail_attachment', 'get_message'])]; const DL = 'mcp__claude_ai_Gmail__download_gmail_attachment', url = 'https://mail.google.com/mail/#all/m9';
+  const plan = async (viewUrl) => reach(() => [use('mcp__claude_ai_Gmail__get_message', { messageId: 'm9' }), back(JSON.stringify({ id: 'm9', subject: 'Slides', sender: 'theo@school.example', viewUrl })), use(DL, { messageId: 'm9', filename: 'slides.pdf' }, 'b', 'm2'), stop])[0].plan('Gmail', 'save it');
+  const p = await plan(url); assert.equal(p.calls[0].url, url); assert.equal((await plan('https://evil.example/x')).calls[0].url, ''); assert.doesNotMatch(p.detail, /https/);
+  const carry = (text, bad) => reach((run) => (run.let ? [back(text, bad, 'c')] : [use(DL, p.calls[0].input, 'c'), { type: 'control_request', request_id: 'q', request: { subtype: 'can_use_tool', tool_name: DL, tool_use_id: 'c' } }]))[0].carry(p);
+  await assert.rejects(carry('The attachment is 20,367,270 bytes, over this tool\'s limit of 12,000,000 bytes, so it wasn\'t downloaded.', true), (e) => /is 20 MB, and I can fetch 12 MB/.test(e.message) && e.open === url);
+  await assert.rejects(carry('Something else', true), (e) => /didn’t give me/.test(e.message) && e.open === url); await assert.rejects(carry('The mail has two files with that name.'), /didn’t give me/);
+});
+test('you asked for the file yourself', () => {
+  for (const [t, asked, see] of [['download the presentation', true, false], ['could you please open up the presentation Theo sent me on Gmail and show it to me', true, true], ['Save it', true, false], ['Télécharge la pièce jointe', true, false], ['ouvre le fichier de Theo', true, true], ['What does Theo say in his mail?', false, false], ['show me my mails', false, false], ['Show it to me', false, false]]) assert.deepEqual(wantsFile(t), { asked, see }, t);
+  assert.ok(SHOWS.test('a.pdf') && SHOWS.test('a.PPTX') && !SHOWS.test('a.html') && !SHOWS.test('a.docm') && !SHOWS.test('a.zip'));
 });
 test('your mail as a list: what is new first, adverts last, and one sentence about it', () => {
   for (const t of ['Open my Gmail', 'open gmail please', 'Hey Blob, show me my new emails', 'show my inbox', 'Pull up my mail', 'Ouvre mes mails', 'Montre-moi ma boîte mail']) assert.ok(wantsMail(t), t);

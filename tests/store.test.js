@@ -23,3 +23,8 @@ test('chats: newest first, deleted when asked, and no picture is ever written do
   assert.equal(new Store(d).chats[0].msgs[0].seen, true);
   s.forget('a'); assert.deepEqual(new Store(d).chats.map((c) => c.id), ['b']); s.forget(''); assert.equal(new Store(d).chats.length, 0);
 });
+test('cards are kept with what is on them, and a broken one from an older version is left out', () => {
+  const d = dir(), s = new Store(d); s.keep({ id: 'a', title: 'a', msgs: [{ role: 'user', text: 'hi' }, { role: 'plate', id: 'p', how: 'all', cards: [{ name: 'Rivals', what: 'Compare them', helper: 'h1' }] }] });
+  assert.deepEqual(new Store(d).chats[0].msgs[1], { role: 'plate', id: 'p', how: 'all', cards: [{ name: 'Rivals', what: 'Compare them', helper: 'h1' }] });
+  fs.writeFileSync(path.join(d, 'chats.json'), JSON.stringify([{ id: 'old', title: '', msgs: [{ role: 'user', text: 'hi' }, { role: 'plate' }] }])); assert.equal(new Store(d).chats[0].msgs.length, 1);
+});

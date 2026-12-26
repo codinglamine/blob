@@ -85,7 +85,7 @@ function message(m) {
   if (m.role === 'bell') { const b = el('div', 'msg bell'); b.append(iconOf('bell'), el('span', '', m.text)); return b; }
   if (m.role === 'error' || m.role === 'note') return el('div', 'msg ' + m.role, m.text);
   if (m.role === 'plate') { // what it could take off your hands: a card for each, and off they go when you say so
-    const b = el('div', 'msg plate'), open = state.plate === m.id; b.dataset.ask = m.id; b.dataset.key = plateKey(m); const cards = el('div', 'cards');
+    const b = el('div', 'msg plate'), open = state.plate === m.id; b.dataset.ask = m.id; b.dataset.key = plateKey(m); if (m.why && open) b.append(el('p', 'why', m.why)); const cards = el('div', 'cards');
     cards.append(...m.cards.map((c, i) => { const h = c.helper && state.crew.find((x) => x.id === c.helper), k = el('div', 'card_'), about = kindOf(c.name, (c.from || []).join(' '), c.what); k.dataset.tint = about.tint; k.append(tileOf(about.icon), el('b', '', c.name), el('p', '', c.what)); if (c.helper) { const g = el('button', 'to', !h ? 'Gone' : h.state === 'done' ? 'Done. Look at it' : h.state === 'works' ? h.now || 'Working on it' : h.state === 'waits' ? 'Waits for its turn' : 'Didn’t work'); g.type = 'button'; g.disabled = !h; g.onclick = () => app.send('view', 'crew'); k.append(g); } else if (open) { const d = el('button', 'yes', 'Do it'); d.type = 'button'; d.onclick = () => app.send('plate', { id: m.id, list: [i] }); k.append(d); } return k; })); b.append(cards);
     const left = m.cards.map((c, i) => i).filter((i) => !m.cards[i].helper); if (open && left.length) { const r = el('div', 'yn'), all = el('button', 'yes', left.length === 2 ? 'Do both' : `Do all ${left.length}`), no = el('button', 'no', 'Not now'); all.type = no.type = 'button'; all.onclick = () => app.send('plate', { id: m.id, list: left }); no.onclick = () => app.send('plate', { id: m.id, list: [] }); if (left.length > 1) r.append(all); r.append(no); b.append(r); } return b;
   }
@@ -128,7 +128,7 @@ function drawChat() {
   }
   requestAnimationFrame(() => log.classList.remove('swap'));
   $('hero').hidden = asked; $('turn').hidden = !asked;
-  const last = msgs[msgs.length - 1], hint = !state.busy && last && last.hint, piece = !state.busy && !hint && last && last.piece;
+  const last = msgs.findLast((m) => m.role !== 'plate' || !m.how), hint = !state.busy && last && last.hint, piece = !state.busy && !hint && last && last.piece;
   const more = !state.busy && state.settings.suggest && last && last.next ? last.next : []; // what you could say next
   $('turn').classList.toggle('busy', state.busy);
   const step = STEPS[state.step] || '';

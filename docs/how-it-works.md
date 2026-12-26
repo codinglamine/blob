@@ -170,8 +170,16 @@ number in `package.json`. `updates.js` remembers which one you have read about, 
 app can't see how big another program's window is, so `voice/full.py` asks Windows twice a second. It only looks at the size.
 
 **Its name.** A tiny listener (3 million numbers, where a speech model has 600 million) is awake all the time and only knows "hey
-Blob". When it thinks it heard that, a second one checks (`fits` in `listen.py`): it doesn't write down what was said, it asks the
-other way round: suppose somebody said "Hey Blob", how likely is this sound then? In the test clips that caught 105 calls of 130.
+Blob". A second one judges the same sound (`fits` in `listen.py`): it doesn't write down what was said, it asks the
+other way round: suppose somebody said "Hey Blob", how likely is this sound then? Do both say yes, then it is yes. In a noisy room often
+only one of them hears it, and then the big model writes down what it heard, and that decides (`is_call`). In a test with 112 calls by
+computer voices this caught all of them in a quiet room, 109 with a fan on and 105 with people talking. When both had to agree it was
+103, 85 and 82.
+
+**He keeps listening.** Three things can make him deaf, and each one mends itself. The program that listens falls over or hangs: `ears.js`
+starts it again and gives the new one everything you have said so far. The microphone is pulled out, or in use, or gives nothing: `float.js`
+opens it again. Windows forgets to say that you unlocked the PC: `main.js` looks for itself. And call him while he is busy with your last question:
+`letGo` drops that one, so that he can listen.
 
 **Things that move.** `move rock 33; 80-4.9*t^2; 0 4.04` on the board: `mover` and `play` in `graph.js` work out the place from the
 formulas sixty times a second, so a falling rock speeds up as a real one does, and leaves a mark every second.
@@ -184,8 +192,9 @@ four make it square-ish. Each wave is a spring. Touch it and the springs ring un
 
 **Talking.** The blob's page records tenths of a second of sound and sends them to `voice/listen.py`, a small Python
 program that turns them into words with Parakeet, a speech model by Nvidia that knows 25 languages. It writes the whole sentence
-again a few times a second, so the words get better while you talk. It takes about 1 GB of memory, and leaves after twelve minutes
-without talking, or after an hour when this PC has more than 4 GB free. The model writes down every voice it hears, also a soft one from a video. So `apart` in `listen.py` cuts the words
+again a few times a second, so the words get better while you talk. It takes about 0.9 GB of memory, and stays there as long as he listens
+for "hey Blob": loading it takes seconds, and in those he would be deaf. Turn "hey Blob" off, and it leaves after four minutes
+without talking. The model writes down every voice it hears, also a soft one from a video. So `apart` in `listen.py` cuts the words
 into parts at the pauses and measures how loud each one was, and `yours` leaves out what is much softer than you. Somebody as loud as
 you still gets through. Its own voice is Pocket TTS. Both run here: no sound leaves this PC.
 

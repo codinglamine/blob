@@ -213,8 +213,12 @@ let ducked = 0, leak = 0;
 const echoes = () => (out && leak ? Math.min(0.03, Math.max(0, ...out.past) * leak * 1.6) : 0);
 function duck(on) { clearTimeout(ducked); ducked = on ? setTimeout(() => duck(false), 2200) : 0; if (out) out.gain.gain.setTargetAtTime(on ? LOW : 1, out.ctx.currentTime, 0.04); if (on) face.wide(); }
 app.on('duck', duck);
-// Ten pieces a second should come in. None for five seconds: the microphone was pulled out, or the PC has slept. Open it again.
-setInterval(() => { if (want !== 'off' && mic && mic.beat && performance.now() - mic.beat > 5000) { shut(mic); mic = null; openMic(); } }, 2500);
+// Ten pieces a second should come in. None for five seconds: the microphone was pulled out, or the PC has slept. Or Windows never
+// answered when it was asked for the microphone: ten seconds, then it asks again, and has twice as long.
+let asked_ = 0;
+setInterval(() => { if (want === 'off' || !mic) return; if (performance.now() - (mic.beat || mic.start) > (mic.beat ? 5000 : 10000 * 2 ** asked_)) { if (!mic.beat) asked_ = Math.min(3, asked_ + 1); reopen(mic); } }, 2500);
+function reopen(m, alive) { if (mic !== m) return; const { short } = m; shut(m); mic = null; openMic(alive).then(() => { if (mic) mic.short = short; }); }
+const MUTE = 600; let mute = MUTE; // pieces of exactly nothing, from a microphone that did work: a minute, and each time that it didn't help, longer
 
 function b64(floats) { // the sound as whole numbers, packed as text
   const n = new Int16Array(floats.length);
@@ -226,9 +230,9 @@ function b64(floats) { // the sound as whole numbers, packed as text
 function joined(list) { const out = new Float32Array(list.reduce((n, a) => n + a.length, 0)); let at = 0; for (const a of list) { out.set(a, at); at += a.length; } return out; }
 
 let plain = false; // taking out what the PC plays gave no sound at all: then without it
-async function openMic() {
+async function openMic(alive) {
   if (mic) return;
-  const mine = mic = { start: performance.now(), spoke: 0, last: 0, levels: [], past: [], n: 0, bit: null, proved: -1e6 };
+  const mine = mic = { alive, fine: 0, start: performance.now(), spoke: 0, last: 0, levels: [], past: [], n: 0, bit: null, proved: -1e6 };
   try {
     // all: what this PC plays is taken out of what the microphone hears, whichever program it comes from: a video, music, somebody in a call.
     const how = { channelCount: 1, echoCancellation: plain ? true : { ideal: 'all' }, noiseSuppression: true, autoGainControl: false };
@@ -245,12 +249,13 @@ async function openMic() {
     const node = new AudioWorkletNode(mine.ctx, 'mic');
     node.port.onmessage = (e) => { if (mic === mine) heard(mine, e.data); };
     mine.ctx.createMediaStreamSource(mine.stream).connect(node);
-    mine.start = mine.beat = performance.now(); told = false;
+    mine.start = mine.beat = performance.now(); told = false; asked_ = 0;
+    mine.stream.getAudioTracks()[0].onended = () => reopen(mine); // pulled out, or another one took its place
     app.send('mic', { open: true, echo: String(mine.stream.getAudioTracks()[0].getSettings().echoCancellation) });
   } catch (err) {
     if (mic === mine) mic = null;
     shut(mine);
-    if (want === 'name') { setTimeout(() => { if (want === 'name' && !mic) openMic(); }, 20000); if (told) return; told = true; } // in use, or gone: it tries again
+    if (want === 'name' || want === 'over') { setTimeout(() => { if (want !== 'off' && !mic) openMic(); }, 3000); if (told) return; told = true; } // in use, or gone: it tries again, and says so once
     app.send('mic', { error: err.name === 'NotAllowedError' ? 'Windows doesn’t let Blob use the microphone. Turn it on in Windows Settings, Privacy & security, Microphone.' : 'No microphone was found.' });
   }
 }
@@ -264,7 +269,9 @@ function heard(m, piece) {
   m.beat = performance.now();
   let sum = 0; for (const v of piece) sum += v * v;
   // A microphone that works never gives exactly nothing, not even in a silent room. A second of that: open it again, the simple way. Once.
-  if (sum) m.alive = true; else if (!m.alive && !plain && (m.dead = (m.dead || 0) + 1) > 10) { plain = true; const { short } = m; app.send('mic', { dead: true }); shut(m); mic = null; openMic().then(() => { if (mic) mic.short = short; }); return; }
+  if (sum) { m.alive = true; m.mute = 0; if (++m.fine > 300) mute = MUTE; }
+  else if (!m.alive && !plain && (m.dead = (m.dead || 0) + 1) > 10) { plain = true; app.send('mic', { dead: true }); return reopen(m); }
+  else if (m.alive && want === 'name' && (m.mute = (m.mute || 0) + 1) > mute) { mute = Math.min(mute * 3, 18000); return reopen(m, true); }
   const raw = Math.sqrt(sum / piece.length); if (!you && raw > 0.003) guess = Math.max(raw, guess * 0.997);
   const up = times(), loud = raw * up; if (up > 1) for (let i = 0; i < piece.length; i++) piece[i] *= up;
   const t = performance.now(), low = Math.min(0.03, floor(m, loud));

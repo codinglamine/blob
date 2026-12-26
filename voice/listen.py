@@ -2,7 +2,7 @@
 
 Blob (src/ears.js) starts this program and talks to it in lines of JSON:
 
-    {"do": "load", "words": true}          your pointer is on the talk button: get ready
+    {"do": "load"}                         get ready: from now on he waits for his name (with "words": true only for the button)
     {"do": "begin"}                        you pressed talk
     {"do": "sound", "data": "<base64>"}    a tenth of a second of sound, again and again
     {"do": "end"}                          you stopped: write down everything
@@ -14,11 +14,12 @@ It answers in lines of JSON too: {"partial": "what you said so"} while you talk,
 Nothing is saved and nothing leaves the PC: the speech models run right here.
 
 There are three of them. Parakeet (NVIDIA) writes down what you say: big, but it goes through a sentence more than ten times
-faster than you say it. A tiny listener waits for "hey Blob": it costs next to nothing, so it can listen all day. What sounds
-like the name to that one is checked by a second small one (Whisper tiny), which is only woken for that.
+faster than you say it. For "hey Blob" two small ones listen, and only when somebody speaks: a tiny one that knows the name in all
+kinds of accents, and Whisper tiny, which says how well the sound fits the name. When both say yes it is yes. When only one does, as
+happens with a fan on or people talking, Parakeet writes down what it heard and decides. So all three stay awake while he listens for
+his name: a model that has to be fetched first makes you wait, and then he seems deaf.
 """
 import base64
-import gc
 import json
 import math
 import os
@@ -47,8 +48,6 @@ SOFT = 0.38                     # of how loud you are: softer than this may be s
 FAR = 0.15                      # softer than this is a video in the background: only that is left out
 SHOUT = 0.25                    # louder than anybody talks to a PC: then how loud it was says nothing about who you are
 PIECE = 9                       # seconds: longer than this, and it is cut at the next pause. So a long story stays quick
-LEAVE = 12 * 60                 # seconds without a word: the big model goes, and its memory comes back
-STAY, ROOM = 60 * 60, 4e9       # with this much memory free nobody misses it: then it stays longer, and he hears you at once
 CALL = " Hey Blob"              # its name
 HEY, BLOB = -9.0, -6.0          # how well a sound must fit the two words (see fits). Tried out on 252 recordings in six voices
 # How the tiny listener spells the name, in all kinds of accents. Too many things sound like this: that is why it is checked.
@@ -56,14 +55,17 @@ SPELLED = """HEY BLOB|HI BLOB|A BLOB|HEY BLOG|A BLOG|HAY BLOB|HE BLOG|HEY BLOOD|
 A LIBRA|HABLO|HABILE|A BLAB|A BLAH|A GLOBE|HEY GLOBE|HEY LOB|A LEVEL|AND BLOG|HATE BLOB|OKAY BLOB|OKAY BLOG|HEY BLOCK|A BLOCK|HABOVE
 E BLOB|EH BLOB|AY BLOB|THE BLOB|A BLOBE|E BLOG|EBLOB|ABLOB|A BLUFF|HEBLO|HE BLOB|EH BLOW|A BLOW|HE BLOW|E BLOW""".replace("\n", "|").split("|")
 NAME = re.compile(r"(?:^|[.!?,]\s+)\W*(?:hey|hi|hay|hei|ey|pay|paid|okay|ok|yo|hello|he|eh|et|dis|salut|coucou)\W+(?:the\W+|le\W+)?(?:blob|blobb|blobs|bob|blop|glob|blab|bloop|plop|blub|lob|blobby|blah|globe)\b[\s,.!?:-]*(.*)$", re.I | re.S)
+# The same when one of the small ones thinks it was the name, and the big one wrote down something like it: "hey vlog", "okay so hey blab".
+# After a real "hey" more words count than after "a" or "okay": "a blood test" and "okay, block him" are no call.
+LIKE = re.compile(r"^\W*(?:\w+\W+){0,3}?(?:(?:hey|hi|hay|hei|ey|eh|et|dis|salut|coucou)\W+(?:the\W+|le\W+)?(?!blood[yi]|blow out|blah blah|black|blouse|pla[cnsty]|gla[sn]|glob|love\b.{3})(?:[bvgp]l[aou]\w{0,5}|v?lab|lob|gob|long|love|lave)|(?:a|aye?|pay|okay|ok|yo|hello|he|il)\W+(?:the\W+|le\W+)?[bv]l[aou]bb?s?)\b", re.I)
 STOP = re.compile(r"^\W*(?:(?:hey|okay|ok)\W+)?(?:blob\W+)?(?:please\W+)?(?:stop|quiet|be quiet|enough|shut up|sh+|that's enough|okay stop|arrete(?: toi|-toi)?|tais-toi|chut+|silence|ca suffit|c'est bon)\b.{0,14}$", re.I)
 EMPTY = {"", "mm", "mhm", "mm-hmm", "uh", "um", "hmm", "you", "thank you"}   # what is written when there is only a noise
 
 loaded = {}                     # the models that are loaded, by name
 loading = threading.Lock()      # one at a time
 writing = threading.Lock()
-used = 0.0                      # when the big model was last needed
 turn = 0                        # goes up with every new sentence, so that an old one can't answer for it
+used = 0.0                      # when the big model last did something
 
 
 def tell(**answer):
@@ -87,9 +89,6 @@ def there(folder, *names):
 
 def load(what):
     """A model, loaded the first time it is needed."""
-    global used
-    if what == "words":
-        used = time.monotonic()
     with loading:
         if what not in loaded:
             if what == "words":
@@ -133,27 +132,6 @@ def spellings(tokens):
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(rows) + "\n")
     return path
-
-
-def free():
-    """How much memory this PC has left, in bytes."""
-    try:
-        import ctypes
-        m = (ctypes.c_uint64 * 8)()                             # MEMORYSTATUSEX: its size stands in the first half of the first number
-        m[0] = 64
-        return m[2] if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) else 0
-    except Exception:
-        return 0
-
-
-def tidy():
-    """Nobody has talked for a while: the big model goes. It is back in a few seconds, and it starts to load the moment you call."""
-    while True:
-        time.sleep(30)
-        with loading:
-            if "words" in loaded and not talk.on and time.monotonic() - used > (STAY if free() > ROOM else LEAVE):
-                del loaded["words"]
-                gc.collect()
 
 
 def sound(pieces):
@@ -368,6 +346,30 @@ def fits_name(audio):
     return False
 
 
+def plain(text):
+    """Without accents: "arrête" and "arrete" are the same word."""
+    return unicodedata.normalize("NFD", text).encode("ascii", "ignore").decode()
+
+
+def is_call(here, audio, last):
+    """Was that "hey Blob"? In a quiet room the two small ones agree. In a noisy one often only one of them hears it, and then
+    what the big one wrote down decides."""
+    tiny, second = here.feed(audio, last), fits_name(audio)
+    if tiny and second:
+        return True
+    if not tiny and not second:
+        return False
+    said = plain(recognise(load("words"), louder(audio)))
+    return bool(NAME.search(said) or LIKE.search(said))
+
+
+def stir():
+    """Somebody begins to speak. When Windows is short of memory it puts away what nobody uses, and then the big model needs a second
+    to come back. So it goes through a moment of silence now, and is there when you have said the name."""
+    if "words" in loaded and time.monotonic() - used > 60:
+        threading.Thread(target=recognise, args=(loaded["words"], np.zeros(RATE // 2, dtype=np.float32)), daemon=True).start()
+
+
 room = None
 rooms = queue.Queue()        # one after the other, in the order they were said
 
@@ -379,22 +381,29 @@ def named(data, talking=False, number=0, last=True):
         audio = sound([data])
         if talking:                             # it is speaking itself: every word counts, so the big model listens
             text = recognise(load("words"), louder(audio))
-            said = unicodedata.normalize("NFD", text).encode("ascii", "ignore").decode()      # "arrête" and "arrete" are the same word
-            return tell(name=bool(NAME.search(said)), stop=bool(STOP.match(said)), id=number, text=text)
+            said = plain(text)
+            called = NAME.search(said) or LIKE.search(said) and fits_name(audio)
+            return tell(name=bool(called), stop=bool(STOP.match(said)), id=number, text=text)
         if not room or room.number != number or len(audio) < room.fed:
+            stir()
             room = Room(number)
-        yes = room.feed(audio, last) and fits_name(audio)
-        if yes and "words" not in loaded:
-            threading.Thread(target=load, args=("words",), daemon=True).start()       # you are going to say something
-        tell(name=yes, stop=False, id=number)
+        tell(name=is_call(room, audio, last), stop=False, id=number)
     except Exception as e:
         print(e, file=sys.stderr, flush=True)
         tell(name=False, id=number, **({"text": ""} if talking else {}))
 
 
 def listen():
+    """Is the PC busy and does a longer piece of the same sound wait already? Then the shorter one is skipped: he must not fall behind."""
+    after = None
     while True:
-        named(*rooms.get())
+        now, after = after or rooms.get(), None
+        while not now[1] and not now[3] and not rooms.empty():
+            after = rooms.get()
+            if after[2] != now[2] or after[1]:
+                break
+            now, after = after, None
+        named(*now)
 
 
 def calm():
@@ -415,8 +424,7 @@ talk.on = False
 def main():
     global turn, talk
     calm()
-    for work in (tidy, listen):
-        threading.Thread(target=work, daemon=True).start()
+    threading.Thread(target=listen, daemon=True).start()
     for line in sys.stdin:
         try:
             order = json.loads(line)
@@ -424,7 +432,7 @@ def main():
             continue
         do = order.get("do")
         if do == "load":
-            for what in ("words",) if order.get("words") else ("spot", "check"):
+            for what in ("words",) if order.get("words") else ("spot", "check", "words"):
                 threading.Thread(target=ready, args=(what,), daemon=True).start()
         elif do == "begin":
             turn += 1

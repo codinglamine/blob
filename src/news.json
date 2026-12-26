@@ -1,5 +1,13 @@
 [
-  { "v": "1.18.0", "day": "2026-12-25", "title": "He answers sooner", "wear": "headset", "new": [
+  { "v": "1.19.0", "day": "2026-12-26", "title": "He hears you every time", "wear": "headset", "new": [
+    "He hears “hey Blob” better in a noisy room. In a test with computer voices and a fan on, he caught 109 of 112 calls. It was 85.",
+    "He is always ready now. That takes about 0.9 GB of memory, and the switch for it is in Settings.",
+    "Call him while he is reading your mail or your list, and he drops that and listens.",
+    "If the part that listens crashes while you talk, it starts again and still gets your whole sentence.",
+    "Ask for an agent and it goes, also when it’s about the page you’re on. Its card stands in the chat. Cards used to freeze him.",
+    "Ask for a file from your mail and it’s in your Downloads. Over 12 MB he can’t, and then he opens the mail for you."
+  ] },
+  { "v": "1.18.0", "day": "2026-12-25", "title": "He answers sooner", "wear": "glasses", "new": [
     "While you are still talking or typing, he already fetches what you will need: your list, your mail, his voice.",
     "Ask what you have to do today, and he answers about two seconds sooner.",
     "He waits less long after a whole question. Go on talking after a pause, and your question simply grows.",
